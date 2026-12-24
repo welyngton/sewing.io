@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content" />
+    <title>Sewing.io: costure e domine o bastidor</title>
+    <meta name="description" content="Escolha uma máquina de costura, tear ou agulha, feche áreas do tecido com o seu ponto e corte a linha dos adversários. Grátis, direto no navegador." />
+    <meta name="theme-color" content="#22304f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sewing.io" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <div id="hud" hidden>
+      <section class="mine" aria-label="Seu tecido">
+        <strong id="my-area">0%</strong>
+        <span id="my-kills">0 cortes</span>
+        <div id="status"></div>
+      </section>
+      <ol id="ranking" aria-label="Maiores tecidos"></ol>
+      <canvas id="map" width="160" height="160" aria-label="Mapa do bastidor"></canvas>
+      <button id="pause" class="round" type="button" aria-label="Pausar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <p id="hint">
+        <span class="touch">Arraste o dedo para guiar.</span>
+        <span class="mouse">Guie com o mouse, as setas ou WASD.</span>
+        Saia do seu tecido e volte para fechar uma área.
+      </p>
+    </div>
+
+    <main id="menu">
+      <form id="setup" autocomplete="off">
+        <header>
+          <h1>Sewing.io</h1>
+          <p>Costure áreas do bastidor. Não deixe cortarem a sua linha.</p>
+        </header>
+
+        <section class="chosen" aria-live="polite">
+          <canvas id="swatch" width="720" height="260" aria-hidden="true"></canvas>
+          <div id="chosen-art" aria-hidden="true"></div>
+          <div class="tag">
+            <h2 id="chosen-name"></h2>
+            <p><span id="chosen-era"></span>, <span id="chosen-stitch"></span></p>
+            <dl>
+              <div><dt>Velocidade</dt><dd id="stat-speed"></dd></div>
+              <div><dt>Curva</dt><dd id="stat-turn"></dd></div>
+              <div><dt>Linha grossa</dt><dd id="stat-yarn"></dd></div>
+              <div><dt>Retalho inicial</dt><dd id="stat-start"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="pick">
+          <fieldset>
+            <legend>Equipamento</legend>
+            <div id="machines"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Cor da linha</legend>
+            <div id="threads"></div>
+          </fieldset>
+        </section>
+
+        <footer>
+          <input id="name" type="text" maxlength="16" placeholder="Seu nome" aria-label="Seu nome" enterkeyhint="go" />
+          <button class="primary" type="submit">Costurar</button>
+          <button class="round mute" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z" /><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="M17 10l4 4M21 10l-4 4" /></svg>
+          </button>
+          <button class="round full" type="button" aria-label="Tela cheia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" /></svg>
+          </button>
+          <p id="best" hidden></p>
+        </footer>
+      </form>
+    </main>
+
+    <div id="paused" class="sheet" role="dialog" aria-label="Jogo pausado" hidden>
+      <div>
+        <h2>Pausa para o café</h2>
+        <button id="resume" class="primary" type="button">Continuar</button>
+        <button id="quit" class="plain" type="button">Sair da partida</button>
+        <div class="tools">
+          <button class="round mute" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z" /><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="M17 10l4 4M21 10l-4 4" /></svg>
+          </button>
+          <button class="round full" type="button" aria-label="Tela cheia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="over" class="sheet" role="dialog" aria-label="Fim da partida" hidden>
+      <div>
+        <h2>Linha cortada</h2>
+        <p id="over-reason"></p>
+        <p id="over-record">Novo recorde!</p>
+        <dl>
+          <div><dt>Maior área</dt><dd id="over-area"></dd></div>
+          <div><dt>Posição</dt><dd id="over-rank"></dd></div>
+          <div><dt>Cortes</dt><dd id="over-kills"></dd></div>
+          <div><dt>Tempo</dt><dd id="over-time"></dd></div>
+        </dl>
+        <button id="again" class="primary" type="button">Costurar de novo</button>
+        <button id="change" class="plain" type="button">Trocar equipamento</button>
+      </div>
+    </div>
+
+    <p id="unsupported" class="sheet" hidden>Este navegador não conseguiu iniciar o WebGL, necessário para o jogo. Atualize o navegador ou ative a aceleração de vídeo.</p>
+    <noscript><p class="sheet">Ative o JavaScript para jogar.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

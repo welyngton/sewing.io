@@ -1,0 +1,82 @@
+import '@fontsource/shrikhand/latin-400.css';
+import '@fontsource-variable/figtree';
+import './style.css';
+import Phaser from 'phaser';
+import { Sound } from './audio';
+import { Controls } from './controls';
+import { GameScene } from './render/GameScene';
+import { Ui } from './ui/Ui';
+
+const stage = document.getElementById('stage')!;
+
+/** Nitidez da tela, limitada para celulares e monitores grandes continuarem fluidos. */
+function density(): number {
+  const area = Math.max(1, stage.clientWidth * stage.clientHeight);
+  return Math.max(0.75, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3_700_000 / area)));
+}
+
+async function boot(): Promise<void> {
+  // Os nomes sobre as máquinas são desenhados em textura: a fonte precisa estar pronta antes.
+  await Promise.race([
+    document.fonts.load('700 16px "Figtree Variable"'),
+    new Promise((done) => setTimeout(done, 1500)),
+  ]);
+
+  const controls = new Controls(stage);
+  let ui: Ui;
+  const sound = new Sound(false);
+  const scene = new GameScene(controls, sound, {
+    onDeath: (result) => ui.gameOver(result),
+    onFrame: (world, focus, human, view) => ui?.frame(world, focus, human, view),
+  });
+  ui = new Ui({
+    play: (name, machine, thread) => {
+      sound.unlock();
+      scene.play(name, machine, thread);
+    },
+    leave: () => scene.leave(),
+    pause: (paused) => {
+      scene.frozen = paused;
+      controls.reset();
+    },
+    mute: (muted) => {
+      sound.muted = muted;
+    },
+  });
+  sound.muted = ui.saved.muted;
+
+  const d = density();
+  const game = new Phaser.Game({
+    type: Phaser.WEBGL,
+    parent: stage,
+    backgroundColor: '#22304f',
+    banner: false,
+    audio: { noAudio: true },
+    input: { keyboard: false, mouse: false, touch: false, gamepad: false },
+    render: { antialias: true, powerPreference: 'high-performance' },
+    scale: {
+      mode: Phaser.Scale.NONE,
+      width: Math.round(stage.clientWidth * d),
+      height: Math.round(stage.clientHeight * d),
+      zoom: 1 / d,
+    },
+    scene,
+  });
+
+  // Cobre girar o aparelho, abrir ou fechar um dobrável, tela dividida e zoom do navegador.
+  new ResizeObserver(() => {
+    if (!stage.clientWidth || !stage.clientHeight) return;
+    const k = density();
+    game.scale.resize(Math.round(stage.clientWidth * k), Math.round(stage.clientHeight * k));
+    // Depois do resize: no modo NONE é o setZoom que atualiza o tamanho CSS do canvas.
+    game.scale.setZoom(1 / k);
+  }).observe(stage);
+
+  if (import.meta.env.DEV) Object.assign(window, { game, scene, ui });
+}
+
+boot().catch((error) => {
+  console.error(error);
+  document.getElementById('unsupported')!.hidden = false;
+  document.getElementById('menu')!.hidden = true;
+});

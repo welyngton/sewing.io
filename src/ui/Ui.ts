@@ -1,3 +1,4 @@
+import type { Volumes } from '../audio/Sound';
 import { drawMachine, css } from '../render/machineArt';
 import { drawSwatch } from '../render/patterns';
 import { formatShare, type MatchResult } from '../render/GameScene';
@@ -10,14 +11,17 @@ export interface UiActions {
   leave(): void;
   pause(paused: boolean): void;
   mute(muted: boolean): void;
+  volumes(v: Volumes): void;
+  /** Toca uma amostra do equipamento. */
+  preview(machine: Machine): void;
 }
 
-interface Saved { name: string; machine: string; thread: number; best: number; muted: boolean }
+interface Saved extends Volumes { name: string; machine: string; thread: number; best: number; muted: boolean }
 
 const KEY = 'sewing.io';
 
 function load(): Saved {
-  const base: Saved = { name: '', machine: 'domestica', thread: 0, best: 0, muted: false };
+  const base: Saved = { name: '', machine: 'domestica', thread: 0, best: 0, muted: false, music: 0.7, effects: 0.7 };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
   } catch {
@@ -56,6 +60,8 @@ export class Ui {
     el('quit').addEventListener('click', () => this.toMenu());
     for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => this.toggleMute());
     this.showMute();
+    this.bindVolume('music');
+    this.bindVolume('effects');
 
     const full = document.querySelectorAll<HTMLElement>('.full');
     for (const b of full) {
@@ -107,6 +113,7 @@ export class Ui {
       input.addEventListener('change', () => {
         this.saved.machine = m.id;
         this.refreshMenu();
+        this.actions.preview(m);
       });
       const art = document.createElement('span');
       art.className = 'art';
@@ -190,6 +197,22 @@ export class Ui {
     this.save();
     this.actions.mute(this.saved.muted);
     this.showMute();
+  }
+
+  private bindVolume(kind: keyof Volumes): void {
+    const input = el<HTMLInputElement>(`volume-${kind}`);
+    const saved = this.saved[kind];
+    if (typeof saved !== 'number' || !(saved >= 0 && saved <= 1)) this.saved[kind] = 0.7;
+    input.value = String(Math.round(this.saved[kind] * 100));
+    input.addEventListener('input', () => {
+      this.saved[kind] = Number(input.value) / 100;
+      this.actions.volumes(this.saved);
+    });
+    input.addEventListener('change', () => {
+      this.save();
+      // Na pausa a máquina está parada: uma amostra mostra como ficou.
+      if (kind === 'effects') this.actions.preview(this.machine);
+    });
   }
 
   private showMute(): void {

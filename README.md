@@ -27,8 +27,9 @@ npm run build    # gera dist/
 | --- | --- |
 | `src/sim` | Regras, equipamentos e adversários, sem depender do Phaser |
 | `src/render` | Cena, shader do território, texturas dos pontos e desenho das máquinas |
+| `src/audio` | Música tema (partitura em `theme.ts`), sons dos equipamentos e efeitos, tudo sintetizado |
 | `src/ui` | Menu, placar e minimapa em HTML |
 
-Para criar um equipamento, adicione a entrada em `src/sim/machines.ts`, o desenho em `src/render/machineArt.ts` e o ponto em `src/render/patterns.ts`.
+Para criar um equipamento, adicione a entrada em `src/sim/machines.ts`, o desenho em `src/render/machineArt.ts`, o ponto em `src/render/patterns.ts` e o som em `src/audio/machineSounds.ts`.
 
 Cada push na `main` testa, compila e publica pelo workflow `deploy.yml` (em Settings > Pages, a origem deve ser "GitHub Actions").

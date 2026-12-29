@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Sound } from '../audio';
+import type { Sound } from '../audio/Sound';
 import type { Controls } from '../controls';
 import { THREADS, type Machine } from '../sim/machines';
 import { ARENA_CELLS, World, type Player, type WorldEvent } from '../sim/World';
@@ -139,8 +139,17 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.frozen) this.simulate(Math.min(delta, 100) / 1000);
+    this.driveSound();
     this.moveCamera(Math.min(delta, 100) / 1000);
     this.render();
+  }
+
+  private driveSound(): void {
+    const { human } = this;
+    if (!human?.alive || human.waiting || this.frozen) return this.sound_.drive(null);
+    // Com óleo a máquina acelera, e o som sobe um pouco junto.
+    const boost = human.speedAt(this.world.time) / human.machine.speed;
+    this.sound_.drive(human.machine.id, human.outside, 1 + (boost - 1) * 0.6);
   }
 
   private simulate(seconds: number): void {
@@ -168,7 +177,6 @@ export class GameScene extends Phaser.Scene {
     for (const p of world.players) {
       if (!p.alive && p !== human && world.time > p.respawnAt) world.spawnBot(p, human ? human.thread : -1);
     }
-    if (human?.alive && human.outside) this.sound_.sewing(world.time, human.speedAt(world.time));
     if (!this.focus.alive && !human) this.focus = this.liveliest();
   }
 

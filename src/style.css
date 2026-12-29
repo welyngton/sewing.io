@@ -298,12 +298,18 @@ p.sheet { place-content: center; color: #fff; font-weight: 700; text-align: cent
 .sheet dl div { display: flex; flex-direction: column-reverse; padding: 8px; border-radius: 10px; background: var(--paper); }
 .sheet dt { font-size: 0.82rem; font-weight: 600; }
 .sheet dd { margin: 0; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.volumes { display: grid; gap: 4px; }
+.volumes label { display: grid; grid-template-columns: 9.6em 1fr; align-items: center; min-height: 40px; text-align: left; font-size: 0.92rem; font-weight: 700; }
+.volumes input { width: 100%; height: 40px; margin: 0; accent-color: var(--red); cursor: pointer; }
 .tools { display: flex; justify-content: center; gap: 10px; }
 .plain { justify-self: center; }
 
 @media (max-height: 480px) {
   .sheet > div { width: min(100%, 540px); gap: 6px; padding: 16px 22px 10px; }
   .sheet dl { grid-template-columns: repeat(4, 1fr); }
+  .volumes { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .volumes label { grid-template-columns: 1fr; }
+  .volumes input { height: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,7 @@ import '@fontsource/shrikhand/latin-400.css';
 import '@fontsource-variable/figtree';
 import './style.css';
 import Phaser from 'phaser';
-import { Sound } from './audio';
+import { Sound } from './audio/Sound';
 import { Controls } from './controls';
 import { GameScene } from './render/GameScene';
 import { Ui } from './ui/Ui';
@@ -24,14 +24,13 @@ async function boot(): Promise<void> {
 
   const controls = new Controls(stage);
   let ui: Ui;
-  const sound = new Sound(false);
+  const sound = new Sound();
   const scene = new GameScene(controls, sound, {
     onDeath: (result) => ui.gameOver(result),
     onFrame: (world, focus, human, view) => ui?.frame(world, focus, human, view),
   });
   ui = new Ui({
     play: (name, machine, thread) => {
-      sound.unlock();
       scene.play(name, machine, thread);
     },
     leave: () => scene.leave(),
@@ -39,11 +38,12 @@ async function boot(): Promise<void> {
       scene.frozen = paused;
       controls.reset();
     },
-    mute: (muted) => {
-      sound.muted = muted;
-    },
+    mute: (muted) => sound.setMuted(muted),
+    volumes: (v) => sound.setVolumes(v),
+    preview: (machine) => sound.preview(machine.id),
   });
-  sound.muted = ui.saved.muted;
+  sound.setMuted(ui.saved.muted);
+  sound.setVolumes(ui.saved);
 
   const d = density();
   const game = new Phaser.Game({
@@ -72,7 +72,7 @@ async function boot(): Promise<void> {
     game.scale.setZoom(1 / k);
   }).observe(stage);
 
-  if (import.meta.env.DEV) Object.assign(window, { game, scene, ui });
+  if (import.meta.env.DEV) Object.assign(window, { game, scene, ui, sound });
 }
 
 boot().catch((error) => {

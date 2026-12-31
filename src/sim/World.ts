@@ -1,6 +1,6 @@
 import { ARENA_R, CELL, CENTER, GRID, PICKUPS, PLAYERS, WORLD } from './config';
 import { MACHINES, THREADS, type Machine } from './machines';
-import { Brain } from './bots';
+import { Brain, STYLE_NAMES, type StyleName } from './bots';
 
 export type PickupKind = 'oleo' | 'dedal' | 'bobina';
 export interface Pickup { kind: PickupKind; x: number; y: number; alive: boolean; respawnAt: number }
@@ -135,11 +135,17 @@ export class World {
   }
 
   spawnBot(p: Player, avoidThread = -1): void {
-    p.brain = new Brain(this.random);
+    p.brain = new Brain(this.random, this.scarcestStyle(p));
     p.name = p.brain.name;
     p.machine = MACHINES[Math.floor(this.random() * MACHINES.length)];
     do p.thread = Math.floor(this.random() * THREADS.length); while (p.thread === avoidThread);
     this.spawn(p);
+  }
+
+  /** Temperamento com menos adversários no momento, para cada um manter um terço deles. */
+  private scarcestStyle(skip: Player): StyleName {
+    const count = (style: StyleName) => this.players.filter((p) => p !== skip && p.brain?.style === style).length;
+    return STYLE_NAMES.reduce((a, b) => (count(b) < count(a) ? b : a));
   }
 
   /** Vaga para uma pessoa entrar: a do menor adversário automático. */

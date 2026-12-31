@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CELL, CENTER, GRID, ARENA_R } from '../src/sim/config';
 import { MACHINES } from '../src/sim/machines';
 import { World, type Player } from '../src/sim/World';
+import { STYLE_NAMES } from '../src/sim/bots';
 
 function seeded(seed: number): () => number {
   return () => {
@@ -117,6 +118,33 @@ describe('território', () => {
 });
 
 describe('partida com bots', () => {
+  it('divide os temperamentos em terços, inclusive depois das trocas', () => {
+    const w = new World(seeded(3), 60);
+    w.fillWithBots();
+    const count = () => STYLE_NAMES.map((s) => w.players.filter((p) => p.brain?.style === s).length);
+    expect(count()).toEqual([20, 20, 20]);
+    for (const p of w.players.filter((p) => p.brain?.style === 'bobo').slice(0, 8)) w.spawnBot(p);
+    expect(count()).toEqual([20, 20, 20]);
+  });
+
+  it('os bobos deixam linhas mais compridas que os espertos', () => {
+    const w = new World(seeded(5));
+    w.fillWithBots();
+    const seen = { bobo: [0, 0], mediano: [0, 0], esperto: [0, 0] };
+    for (let i = 0; i < 60 * 40; i++) {
+      w.step(1 / 60);
+      w.events = [];
+      for (const p of w.players) {
+        if (!p.alive && w.time > p.respawnAt) w.spawnBot(p);
+        if (!p.outside) continue;
+        const s = seen[p.brain!.style];
+        s[0] += p.trailCells.length;
+        s[1]++;
+      }
+    }
+    expect(seen.bobo[0] / seen.bobo[1]).toBeGreaterThan((1.3 * seen.esperto[0]) / seen.esperto[1]);
+  }, 60000);
+
   it('mantém contagens corretas e todos dentro do bastidor', () => {
     const w = new World(seeded(7));
     w.fillWithBots();

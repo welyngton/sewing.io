@@ -10,6 +10,33 @@ const LAST = [
 
 interface Point { x: number; y: number }
 
+/** Faixas de onde sai o temperamento de cada adversário. */
+interface Style {
+  /** Segundos entre uma decisão e outra. */
+  reaction: [number, number];
+  /** Comprimento da saída, em células. */
+  greed: [number, number];
+  /** Largura do laço em relação ao comprimento. */
+  width: [number, number];
+  /** Quanto compara o perigo com o caminho de volta: 0 só percebe quem já está em cima da linha. */
+  caution: [number, number];
+  /** Segundos de folga que exige além disso. */
+  margin: number;
+  /** Alcance da caça a linhas alheias, em células; menos de 1 é não caçar. */
+  hunt: [number, number];
+}
+
+export type StyleName = 'bobo' | 'mediano' | 'esperto';
+
+/** Cada temperamento fica com um terço dos adversários. */
+export const STYLES: Record<StyleName, Style> = {
+  bobo: { reaction: [0.45, 0.8], greed: [26, 42], width: [0.3, 0.6], caution: [0, 0.1], margin: 0, hunt: [0, 0] },
+  mediano: { reaction: [0.3, 0.5], greed: [12, 26], width: [0.6, 1.2], caution: [0.35, 0.7], margin: 0.15, hunt: [-3, 5] },
+  esperto: { reaction: [0.18, 0.38], greed: [9, 24], width: [0.7, 1.5], caution: [0.7, 1.3], margin: 0.3, hunt: [-3, 9] },
+};
+
+export const STYLE_NAMES = Object.keys(STYLES) as StyleName[];
+
 function clampToArena(p: Point): Point {
   const dx = p.x - CENTER;
   const dy = p.y - CENTER;
@@ -22,7 +49,7 @@ function clampToArena(p: Point): Point {
 export class Brain {
   readonly name: string;
   private readonly reaction: number;
-  private readonly aggression: number;
+  private readonly hunt: number;
   private readonly greed: number;
   private readonly caution: number;
   private nextThink = 0;
@@ -31,13 +58,18 @@ export class Brain {
   private wasOutside = false;
   private giveUpAt = 0;
 
-  constructor(private readonly random: () => number) {
+  constructor(private readonly random: () => number, readonly style: StyleName) {
     const pick = (list: string[]) => list[Math.floor(random() * list.length)];
     this.name = `${pick(FIRST)} ${pick(LAST)}`;
-    this.reaction = 0.12 + random() * 0.25;
-    this.aggression = random();
-    this.greed = 9 + random() * 20;
-    this.caution = 0.8 + random() * 0.9;
+    const { reaction, hunt, greed, caution } = STYLES[style];
+    this.reaction = this.between(reaction);
+    this.hunt = this.between(hunt);
+    this.greed = this.between(greed);
+    this.caution = this.between(caution);
+  }
+
+  private between([min, max]: [number, number]): number {
+    return min + this.random() * (max - min);
   }
 
   think(world: World, me: Player): void {
@@ -115,16 +147,15 @@ export class Brain {
       for (let i = 0; i < me.trail.length; i += 8) {
         near = Math.min(near, Math.hypot(me.trail[i] - o.x, me.trail[i + 1] - o.y));
       }
-      if (near / o.speedAt(world.time) < timeHome * this.caution + 0.35) return true;
+      if (near / o.speedAt(world.time) < timeHome * this.caution + STYLES[this.style].margin) return true;
     }
     return false;
   }
 
   private findPrey(world: World, me: Player, homeDist: number): Point | null {
-    if (this.aggression < 0.3 || homeDist > CELL * 14) return null;
-    const range = CELL * (5 + this.aggression * 12);
+    if (this.hunt < 1 || homeDist > CELL * 14) return null;
     let best: Point | null = null;
-    let bestD = range;
+    let bestD = CELL * this.hunt;
     for (const o of world.players) {
       if (o === me || !o.alive || !o.outside || world.time - o.bornAt < 10) continue;
       if (Math.abs(o.x - me.x) > 1400 || Math.abs(o.y - me.y) > 1400) continue;
@@ -160,7 +191,7 @@ export class Brain {
       }
     }
     const side = this.random() < 0.5 ? 1 : -1;
-    const width = length * (0.7 + this.random() * 0.8) * side;
+    const width = length * this.between(STYLES[this.style].width) * side;
     const ux = Math.cos(bestAngle);
     const uy = Math.sin(bestAngle);
     const at = (along: number, across: number) =>

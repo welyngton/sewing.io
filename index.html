@@ -20,7 +20,10 @@
         <div id="status"></div>
       </section>
       <ol id="ranking" aria-label="Maiores tecidos"></ol>
-      <canvas id="map" width="160" height="160" aria-label="Mapa do bastidor"></canvas>
+      <div id="map">
+        <canvas id="near" width="320" height="320" role="img" aria-label="Mapa dos arredores, com os competidores próximos"></canvas>
+        <canvas id="whole" width="96" height="96" role="img" aria-label="Sua posição no bastidor"></canvas>
+      </div>
       <button id="pause" class="round" type="button" aria-label="Pausar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
       </button>

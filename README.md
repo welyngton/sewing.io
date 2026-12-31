@@ -11,6 +11,7 @@ Jogo 2D de navegador em que máquinas de costura, teares e agulhas disputam o te
 - Corte a linha dos outros para eliminá-los.
 - Agulhas e teares são lentos, mas a linha grossa captura mais. As industriais são rápidas, com linha fina.
 - Pelo mapa há óleo (velocidade), dedal (aguenta um corte) e bobina (linha mais grossa).
+- O mapa mostra os competidores até mais ou menos o dobro da distância que a tela alcança. O resto fica sob névoa, menos o seu tecido. O alcance é `REACH`, em `src/ui/Minimap.ts`.
 
 Controles: arrastar o dedo em qualquer lugar, mouse, setas ou WASD. `Esc` pausa.
 

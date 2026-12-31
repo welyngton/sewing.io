@@ -2,9 +2,9 @@ import type { Volumes } from '../audio/Sound';
 import { drawMachine, css } from '../render/machineArt';
 import { drawSwatch } from '../render/patterns';
 import { formatShare, type MatchResult } from '../render/GameScene';
-import { CELL, GRID, WORLD } from '../sim/config';
 import { MACHINES, THREADS, type Machine } from '../sim/machines';
-import { cellInArena, type Player, type World } from '../sim/World';
+import type { Player, World } from '../sim/World';
+import { Minimap, type View } from './Minimap';
 
 export interface UiActions {
   /** Falso quando não há servidor configurado: o menu mostra só o jogo local. */
@@ -37,8 +37,6 @@ function load(): Saved {
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const MAP = 160;
-
 export class Ui {
   readonly saved = load();
   private playing = false;
@@ -46,8 +44,8 @@ export class Ui {
   private online = false;
   private joining = false;
   private nextBoard = 0;
-  private readonly mapCtx = el<HTMLCanvasElement>('map').getContext('2d')!;
-  private readonly mapImage = this.mapCtx.createImageData(MAP, MAP);
+  private nextMap = 0;
+  private readonly minimap = new Minimap(el<HTMLCanvasElement>('near'), el<HTMLCanvasElement>('whole'));
 
   constructor(private readonly actions: UiActions) {
     if (!MACHINES.some((m) => m.id === this.saved.machine)) this.saved.machine = 'domestica';
@@ -294,11 +292,17 @@ export class Ui {
     }, 900);
   }
 
-  frame(world: World, focus: Player, human: Player | null, view: { w: number; h: number }): void {
-    if (!human || (world.time < this.nextBoard && world.time > this.nextBoard - 1)) return;
+  frame(world: World, focus: Player, human: Player | null, view: View): void {
+    if (!human) return;
+    const due = (next: number) => world.time >= next || world.time <= next - 1;
+    if (due(this.nextMap)) {
+      this.nextMap = world.time + 0.05;
+      this.minimap.drawNear(world, focus, view);
+    }
+    if (!due(this.nextBoard)) return;
     this.nextBoard = world.time + 0.4;
     this.board(world, human);
-    this.map(world, focus, view);
+    this.minimap.drawWhole(world, focus);
     const status = el('status');
     const left = (until: number) => Math.ceil(until - world.time);
     const items = [
@@ -328,35 +332,5 @@ export class Ui {
         return li;
       }),
     );
-  }
-
-  private map(world: World, focus: Player, view: { w: number; h: number }): void {
-    const { data } = this.mapImage;
-    const step = GRID / MAP;
-    const colors = world.players.map((p) => THREADS[p.thread].base);
-    for (let y = 0; y < MAP; y++) {
-      for (let x = 0; x < MAP; x++) {
-        const cx = Math.floor((x + 0.5) * step);
-        const cy = Math.floor((y + 0.5) * step);
-        const o = (y * MAP + x) * 4;
-        const id = world.owner[cy * GRID + cx];
-        const c = id ? colors[id - 1] : 0xece0c8;
-        data[o] = c >> 16;
-        data[o + 1] = (c >> 8) & 255;
-        data[o + 2] = c & 255;
-        data[o + 3] = cellInArena(cx, cy) ? 255 : 0;
-      }
-    }
-    const ctx = this.mapCtx;
-    ctx.putImageData(this.mapImage, 0, 0);
-    const k = MAP / WORLD;
-    ctx.strokeStyle = '#2a2233';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect((focus.x - view.w / 2) * k, (focus.y - view.h / 2) * k, view.w * k, view.h * k);
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(focus.x * k, focus.y * k, Math.max(3, CELL * k), 0, 7);
-    ctx.fill();
-    ctx.stroke();
   }
 }

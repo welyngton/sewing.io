@@ -17,6 +17,7 @@
       <section class="mine" aria-label="Seu tecido">
         <strong id="my-area">0%</strong>
         <span id="my-kills">0 cortes</span>
+        <span id="clock" role="timer" aria-label="Tempo até o fim da rodada" hidden></span>
         <div id="status"></div>
       </section>
       <ol id="ranking" aria-label="Maiores tecidos"></ol>
@@ -140,6 +141,22 @@
         </div>
         <p id="signed" hidden>Conectado com o Google. <button id="sign-out" class="plain" type="button">Sair</button></p>
         <button id="close-league" class="primary" type="button">Voltar</button>
+      </div>
+    </div>
+
+    <div id="round" class="sheet" role="dialog" aria-label="Fim da rodada" hidden>
+      <div>
+        <h2>Fim da rodada</h2>
+        <p id="round-winner"></p>
+        <ol id="round-top" class="standings"></ol>
+        <dl id="round-mine">
+          <div><dt>Sua posição</dt><dd id="round-place"></dd></div>
+          <div><dt>Área no fim</dt><dd id="round-area"></dd></div>
+          <div><dt>Maior área</dt><dd id="round-best"></dd></div>
+          <div><dt>Cortes</dt><dd id="round-kills"></dd></div>
+        </dl>
+        <p id="round-next"></p>
+        <button id="round-quit" class="plain" type="button">Sair da sala</button>
       </div>
     </div>
 

@@ -1,7 +1,7 @@
 import type { Player, World } from '../sim/World';
 import { identity } from './identity';
 import { Mirror } from './Mirror';
-import { CLOSE, decodeTick, decodeWelcome, encodeSteer, MSG, PROTOCOL, RETURN_WINDOW, type PlayOptions } from './protocol';
+import { CLOSE, decodeEnd, decodeTick, decodeWelcome, encodeSteer, MSG, PROTOCOL, RETURN_WINDOW, type PlayOptions, type RoundEnd } from './protocol';
 
 const seconds = () => performance.now() / 1000;
 const TIMEOUT = 12_000;
@@ -24,9 +24,11 @@ export class Online {
   /** Instante em que a conexão caiu, ou zero se está tudo bem. */
   private lostAt = 0;
   open = true;
-  /** O mapa foi refeito, porque a conexão voltou. */
+  /** Resultado da rodada, enquanto a próxima não começa; `nextAt` é no relógio do navegador. */
+  ended: (RoundEnd & { nextAt: number }) | null = null;
+  /** O mapa foi refeito: a conexão voltou ou começou outra rodada. */
   onOpen: () => void = () => {};
-  /** O jogador renasceu. */
+  /** O jogador renasceu, ou entrou em outra rodada. */
   onSpawn: () => void = () => {};
   /** A sala acabou sem o jogador pedir. */
   onLost: (message: string) => void = () => {};
@@ -79,8 +81,14 @@ export class Online {
           return;
         }
         const body = new Uint8Array(data, 1);
-        if (new Uint8Array(data)[0] === MSG.tick) {
-          if (welcomed) this.mirror.receive(decodeTick(body), seconds());
+        const type = new Uint8Array(data)[0];
+        if (type !== MSG.welcome) {
+          if (!welcomed) return;
+          if (type === MSG.tick) this.mirror.receive(decodeTick(body), seconds());
+          else if (type === MSG.end) {
+            const end = decodeEnd(body, (id) => this.world.byId(id).thread);
+            this.ended = { ...end, nextAt: seconds() + end.next };
+          }
           return;
         }
         welcomed = true;
@@ -96,7 +104,13 @@ export class Online {
     this.mirror = new Mirror(decodeWelcome(data), this.options.thread);
     this.mirror.onSpawn = () => this.onSpawn();
     this.lostAt = 0;
+    this.ended = null;
     if (!old) return;
+    if (old.round.number !== this.mirror.round.number) {
+      this.onOpen();
+      this.onSpawn();
+      return;
+    }
     if (old.me.alive && !this.mirror.me.alive) return this.lose('Sua máquina foi cortada enquanto a conexão voltava.');
     this.mirror.wish = old.wish;
     this.onOpen();
@@ -137,6 +151,21 @@ export class Online {
     return this.mirror.me;
   }
 
+  /** Número da rodada, para perceber quando ela troca. */
+  get round(): number {
+    return this.mirror.round.number;
+  }
+
+  /** Segundos até o fim da rodada. */
+  get remaining(): number {
+    return Math.max(0, this.mirror.round.endsAt - this.world.time);
+  }
+
+  /** Segundos até a próxima rodada. */
+  get untilNext(): number {
+    return this.ended ? Math.max(0, this.ended.nextAt - seconds()) : 0;
+  }
+
   get reconnecting(): boolean {
     return this.lostAt > 0;
   }
@@ -150,7 +179,7 @@ export class Online {
   }
 
   steer(want: number | null): void {
-    if (this.socket?.readyState !== WebSocket.OPEN || this.lostAt) return;
+    if (this.socket?.readyState !== WebSocket.OPEN || this.lostAt || this.ended) return;
     const order = this.mirror.steer(want, seconds());
     if (order) this.socket.send(encodeSteer(order.seq, order.want));
   }

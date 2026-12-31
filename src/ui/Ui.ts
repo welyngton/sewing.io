@@ -1,4 +1,5 @@
 import type { Volumes } from '../audio/Sound';
+import type { Online } from '../net/Online';
 import { drawMachine, css } from '../render/machineArt';
 import { drawSwatch } from '../render/patterns';
 import { formatShare, type MatchResult } from '../render/GameScene';
@@ -37,6 +38,22 @@ function load(): Saved {
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+function formatClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+interface Row { place: number; name: string; cells: number; thread: number; mine: boolean }
+
+function placeRow({ place, name, cells, thread, mine }: Row): HTMLLIElement {
+  const li = document.createElement('li');
+  if (mine) li.className = 'me';
+  li.style.setProperty('--c', css(THREADS[thread].base));
+  for (const text of [`${place}`, name, formatShare(cells)]) {
+    li.append(Object.assign(document.createElement('span'), { textContent: text }));
+  }
+  return li;
+}
+
 export class Ui {
   readonly saved = load();
   private playing = false;
@@ -46,6 +63,8 @@ export class Ui {
   private nextBoard = 0;
   private nextMap = 0;
   private readonly minimap = new Minimap(el<HTMLCanvasElement>('near'), el<HTMLCanvasElement>('whole'));
+  /** Última rodada vista; zero ao entrar em uma sala. */
+  private roundSeen = 0;
 
   constructor(private readonly actions: UiActions) {
     if (!MACHINES.some((m) => m.id === this.saved.machine)) this.saved.machine = 'domestica';
@@ -65,6 +84,7 @@ export class Ui {
     el('pause').addEventListener('click', () => this.setPaused(true));
     el('resume').addEventListener('click', () => this.setPaused(false));
     el('quit').addEventListener('click', () => this.toMenu());
+    el('round-quit').addEventListener('click', () => this.toMenu());
     for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => this.toggleMute());
     if (this.actions.hasOnline) {
       el('online').hidden = false;
@@ -100,12 +120,13 @@ export class Ui {
     }
   }
 
-  private show(screen: 'menu' | 'game' | 'over' | 'paused'): void {
+  private show(screen: 'menu' | 'game' | 'over' | 'paused' | 'round'): void {
     document.body.dataset.screen = screen;
     el('menu').hidden = screen !== 'menu';
-    el('hud').hidden = screen === 'menu' || screen === 'over';
+    el('hud').hidden = screen === 'menu' || screen === 'over' || screen === 'round';
     el('over').hidden = screen !== 'over';
     el('paused').hidden = screen !== 'paused';
+    el('round').hidden = screen !== 'round';
   }
 
   private get machine(): Machine {
@@ -223,6 +244,7 @@ export class Ui {
 
   private toMenu(): void {
     this.playing = this.paused = false;
+    this.roundSeen = 0;
     this.actions.leave();
     this.refreshMenu();
     this.show('menu');
@@ -268,28 +290,70 @@ export class Ui {
     }
   }
 
+  /** Guarda a área se for recorde. */
+  private beat(cells: number): boolean {
+    if (cells <= this.saved.best) return false;
+    this.saved.best = cells;
+    this.save();
+    return true;
+  }
+
   gameOver(r: MatchResult): void {
     this.playing = false;
-    const record = r.cells > this.saved.best;
-    if (record) {
-      this.saved.best = r.cells;
-      this.save();
-    }
+    const record = this.beat(r.cells);
     el('over-reason').textContent = r.covered
       ? `${r.by ?? 'Alguém'} costurou por cima de todo o seu tecido.`
       : `${r.by ?? 'Alguém'} cortou a sua linha.`;
     el('over-area').textContent = formatShare(r.cells);
     el('over-rank').textContent = `${r.rank}º`;
     el('over-kills').textContent = String(r.kills);
-    const s = Math.round(r.seconds);
-    el('over-time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    el('over-time').textContent = formatClock(Math.round(r.seconds));
     el('over-record').hidden = !record;
     // Um instante para ver a linha se desfazer antes do painel.
     setTimeout(() => {
-      if (this.playing || document.body.dataset.screen === 'menu') return;
+      if (this.playing || ['menu', 'round'].includes(document.body.dataset.screen!)) return;
       this.show('over');
       el('again').focus();
     }, 900);
+  }
+
+  /** Acompanha a rodada da sala a cada quadro: relógio, classificação final e passagem para a próxima. */
+  round(online: Online | null): void {
+    const clock = el('clock');
+    clock.hidden = !online;
+    if (!online) return;
+    this.roundSeen ||= online.round;
+    if (online.ended) {
+      if (document.body.dataset.screen !== 'round') this.roundOver(online);
+      el('round-next').textContent = `Próxima rodada em ${Math.ceil(online.untilNext)} s`;
+      return;
+    }
+    if (this.roundSeen !== online.round) {
+      this.roundSeen = online.round;
+      this.playing = true;
+      this.paused = false;
+      this.show('game');
+    }
+    const left = Math.ceil(online.remaining);
+    clock.textContent = left > 60 ? `Faltam ${formatClock(left)}` : `Últimos segundos: ${left}`;
+    clock.classList.toggle('last', left <= 60);
+  }
+
+  private roundOver({ ended }: Online): void {
+    const { top, you } = ended!;
+    this.playing = this.paused = false;
+    const first = top[0];
+    el('round-winner').textContent = you?.place === 1 ? 'Você venceu!' : first ? `${first.name} venceu com ${formatShare(first.cells)} do bastidor.` : '';
+    el('round-top').replaceChildren(...top.map((row) => placeRow({ ...row, mine: row.place === you?.place })));
+    el('round-mine').hidden = !you;
+    if (you) {
+      this.beat(you.best);
+      el('round-place').textContent = `${you.place}º`;
+      el('round-area').textContent = formatShare(you.cells);
+      el('round-best').textContent = formatShare(you.best);
+      el('round-kills').textContent = String(you.kills);
+    }
+    this.show('round');
   }
 
   frame(world: World, focus: Player, human: Player | null, view: View): void {
@@ -319,18 +383,9 @@ export class Ui {
     const mine = ranking.indexOf(human);
     el('my-area').textContent = formatShare(human.cells);
     el('my-kills').textContent = human.kills === 1 ? '1 corte' : `${human.kills} cortes`;
-    const rows = ranking.slice(0, 5).map((p, i) => ({ p, place: i + 1 }));
-    if (mine >= 5) rows.push({ p: human, place: mine + 1 });
-    el('ranking').replaceChildren(
-      ...rows.map(({ p, place }) => {
-        const li = document.createElement('li');
-        if (p === human) li.className = 'me';
-        li.style.setProperty('--c', css(THREADS[p.thread].base));
-        for (const text of [`${place}`, p.name, formatShare(p.cells)]) {
-          li.append(Object.assign(document.createElement('span'), { textContent: text }));
-        }
-        return li;
-      }),
-    );
+    const row = (p: Player, place: number) => placeRow({ place, name: p.name, cells: p.cells, thread: p.thread, mine: p === human });
+    const rows = ranking.slice(0, 5).map((p, i) => row(p, i + 1));
+    if (mine >= 5) rows.push(row(human, mine + 1));
+    el('ranking').replaceChildren(...rows);
   }
 }

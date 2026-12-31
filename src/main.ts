@@ -31,7 +31,10 @@ async function boot(): Promise<void> {
   const sound = new Sound();
   const scene = new GameScene(controls, sound, {
     onDeath: (result) => ui.gameOver(result),
-    onFrame: (world, focus, human, view) => ui?.frame(world, focus, human, view),
+    onFrame: (world, focus, human, view) => {
+      ui?.round(online);
+      ui?.frame(world, focus, human, view);
+    },
   });
   ui = new Ui({
     hasOnline: server !== null,

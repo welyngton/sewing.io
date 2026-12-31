@@ -50,6 +50,10 @@ Cada push na `main` testa, compila e publica pelo workflow `deploy.yml` (em Sett
 
 O servidor decide tudo: posições, cortes e áreas. O navegador só envia a direção desejada, prevê a própria máquina para responder na hora e mostra as outras uma fração de segundo atrás. Cada sala tem 60 competidores, até 30 deles pessoas, e adversários automáticos ocupam as vagas livres. Se mudar as regras ou o formato das mensagens, aumente `PROTOCOL` em `src/net/protocol.ts`: páginas antigas passam a pedir para recarregar.
 
+### Rodadas
+
+Cada rodada online dura 30 minutos (`ROUND_MINUTES`, em `wrangler.jsonc`) e começa quando a primeira pessoa entra na sala. No fim, o mapa para, todos veem a classificação por 15 segundos e uma rodada nova começa em um mapa zerado, com as mesmas pessoas. Ganha quem tem mais tecido no instante em que o tempo acaba. `standings()`, em `src/sim/standings.ts`, monta a classificação, e `finish()`, em `server/GameRoom.ts`, é chamado uma vez por rodada. Se a sala esvazia antes, ela fecha sem classificação.
+
 ### Publicar na Cloudflare (plano grátis)
 
 1. No [painel da Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), escolha **Create application**, conecte o GitHub e selecione este repositório.
@@ -71,4 +75,4 @@ Os [limites](https://developers.cloudflare.com/durable-objects/platform/pricing/
 - **Tempo:** 13.000 GB-s por dia, ou cerca de 28 horas de sala aberta, somando todas. Por isso a sala desliga quando esvazia, e a segunda só abre com a primeira cheia.
 - **Mensagens:** 100 mil requisições por dia, e 20 mensagens recebidas contam como uma. O navegador manda no máximo 10 por segundo, o que dá pelo menos 55 horas de jogo por dia, somando todas as pessoas.
 
-`MAX_ROOMS`, `PEOPLE_PER_ROOM` e os sites autorizados (`ORIGINS`) ficam em `wrangler.jsonc`.
+`MAX_ROOMS`, `PEOPLE_PER_ROOM`, `ROUND_MINUTES` e os sites autorizados (`ORIGINS`) ficam em `wrangler.jsonc`.

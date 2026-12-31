@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Mirror } from '../src/net/Mirror';
 import {
-  decodeSteer, decodeTick, decodeWelcome, encodeOwn, encodeSteer, encodeTick, encodeWelcome, Reader, Writer,
+  decodeEnd, decodeSteer, decodeTick, decodeWelcome, encodeEnd, encodeOwn, encodeSteer, encodeTick, encodeWelcome, Reader, Writer,
 } from '../src/net/protocol';
 import { serverUrl } from '../src/net/server';
 import { MACHINES } from '../src/sim/machines';
+import { standings } from '../src/sim/standings';
 import { World, type Player } from '../src/sim/World';
 
 function seeded(seed: number): () => number {
@@ -17,6 +18,7 @@ function seeded(seed: number): () => number {
 }
 
 const STEP = 1 / 30;
+const ROUND = { number: 3, endsAt: 1800 };
 
 /** Sala de mentira: mesmo ciclo do servidor, com atraso de rede e tremulação nos dois sentidos. */
 class FakeRoom {
@@ -38,7 +40,7 @@ class FakeRoom {
     this.me = this.world.weakestBot()!;
     this.join();
     this.world.events = [];
-    this.mirror = new Mirror(decodeWelcome(encodeWelcome(this.world, this.me.id)), 3);
+    this.mirror = new Mirror(decodeWelcome(encodeWelcome(this.world, this.me.id, ROUND)), 3);
   }
 
   join(): void {
@@ -146,6 +148,34 @@ describe('cópia da sala no navegador', () => {
   });
 });
 
+describe('fim da rodada', () => {
+  it('classifica pela área no fim e soma as vidas de cada pessoa', () => {
+    const world = new World(seeded(4), 12);
+    world.fillWithBots();
+    const [ana, bia] = world.players;
+    ana.human = bia.human = true;
+    ana.name = 'Ana';
+    ana.cells = ana.bestCells = 5000;
+    ana.kills = 2;
+    bia.name = 'Bia';
+    bia.bestCells = 9000;
+    world.kill(bia, null, 'cut');
+    world.kill(world.players[5], null, 'cut');
+
+    const list = standings(world, new Map([[ana, { best: 7000, kills: 3 }]]));
+    // Quem morreu fica no fim da lista; o adversário automático fora do mapa nem entra.
+    expect(list).toHaveLength(11);
+    expect(list[0]).toMatchObject({ name: 'Ana', cells: 5000, best: 7000, kills: 5 });
+    expect(list[10]).toMatchObject({ name: 'Bia', cells: 0, best: 9000 });
+
+    const end = decodeEnd(encodeEnd(list, 11, 15), (id) => id);
+    expect(end.top).toHaveLength(5);
+    expect(end.top[0]).toEqual({ place: 1, name: 'Ana', cells: 5000, thread: ana.id });
+    expect(end).toMatchObject({ next: 15, you: { place: 11, cells: 0, best: 9000, kills: 0 } });
+    expect(decodeEnd(encodeEnd(list, 0, 3), (id) => id).you).toBeNull();
+  });
+});
+
 describe('mensagens', () => {
   it('cabem no plano de dados do celular', () => {
     const world = new World(seeded(1), 60);
@@ -161,7 +191,7 @@ describe('mensagens', () => {
       }
     }
     expect(bytes / 60).toBeLessThan(9000);
-    expect(encodeWelcome(world, 1).length).toBeLessThan(80_000);
+    expect(encodeWelcome(world, 1, ROUND).length).toBeLessThan(80_000);
   });
 
   it('recusa comandos malformados', () => {

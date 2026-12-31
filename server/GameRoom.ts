@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
-  CLOSE, MSG, NAME_MAX, RETURN_WINDOW, decodeSteer, encodeOwn, encodeTick, encodeWelcome, frame, type PlayOptions,
+  CLOSE, MSG, NAME_MAX, RETURN_WINDOW, decodeSteer, encodeEnd, encodeOwn, encodeTick, encodeWelcome, frame, type PlayOptions, type Round,
 } from '../src/net/protocol';
 import { MACHINES, THREADS } from '../src/sim/machines';
+import { standings, type Standing, type Totals } from '../src/sim/standings';
 import { World, type Player } from '../src/sim/World';
 import type { Env } from './env';
 
@@ -13,12 +14,18 @@ const STEP = 1 / 30;
 const SEND_EVERY = 2;
 /** Segundos sem jogar até liberar a vaga. */
 const IDLE = 90;
+/** Segundos mostrando a classificação antes da próxima rodada. */
+const BREAK = 15;
 /** Mensagens recebidas contam no limite diário: quem passa disso por segundo é desligado. */
 const MAX_PER_SECOND = 40;
 
 interface Seat {
   readonly token: string;
-  readonly player: Player;
+  player: Player;
+  /** Soma das vidas anteriores nesta rodada. */
+  totals: Totals;
+  /** Posição final na rodada que acabou; zero para quem chegou depois. */
+  place: number;
   /** Nulo enquanto a conexão caiu e a vaga espera a pessoa voltar. */
   socket: WebSocket | null;
   droppedAt: number;
@@ -48,6 +55,9 @@ export class GameRoom extends DurableObject<Env> {
   private last = 0;
   private debt = 0;
   private steps = 0;
+  private round: Round = { number: 0, endsAt: 0 };
+  /** Classificação da rodada que acabou e o instante da próxima; nulo durante a rodada. */
+  private result: { list: Standing[]; nextAt: number } | null = null;
 
   async fetch(request: Request): Promise<Response> {
     const query = new URL(request.url).searchParams;
@@ -60,7 +70,7 @@ export class GameRoom extends DurableObject<Env> {
       const player = world.weakestBot();
       if (!player) return new Response(null, { status: 503 });
       seat = {
-        token: crypto.randomUUID(), player, socket: null, droppedAt: 0,
+        token: crypto.randomUUID(), player, totals: { best: 0, kills: 0 }, place: 0, socket: null, droppedAt: 0,
         ack: 0, ackAt: world.time, activeAt: world.time, received: 0, receivedSince: 0,
       };
       this.seats.set(seat.token, seat);
@@ -81,10 +91,21 @@ export class GameRoom extends DurableObject<Env> {
     seat.socket = server;
     this.listen(server, seat);
     server.send(JSON.stringify({ room: Number(query.get('sala')), token: seat.token }));
-    server.send(frame(MSG.welcome, encodeWelcome(world, seat.player.id)));
+    this.greet(server, seat);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /** Manda o retrato da sala e, no intervalo entre rodadas, a classificação. */
+  private greet(socket: WebSocket, seat: Seat): void {
+    socket.send(frame(MSG.welcome, encodeWelcome(this.world!, seat.player.id, this.round)));
+    if (this.result) this.sendEnd(socket, seat, this.result);
+  }
+
+  private sendEnd(socket: WebSocket, seat: Seat, { list, nextAt }: { list: Standing[]; nextAt: number }): void {
+    socket.send(frame(MSG.end, encodeEnd(list, seat.place, Math.max(0, (nextAt - Date.now()) / 1000))));
+  }
+
+  /** Começa uma rodada em um mapa novo. */
   private open(): World {
     const world = new World(Math.random, SLOTS);
     this.world = world;
@@ -98,6 +119,9 @@ export class GameRoom extends DurableObject<Env> {
     this.sent = world.pickups.map(pickupKey);
     this.last = Date.now();
     this.debt = 0;
+    this.result = null;
+    this.round = { number: this.round.number + 1, endsAt: world.time + Number(this.env.ROUND_MINUTES) * 60 };
+    clearInterval(this.timer);
     this.timer = setInterval(() => this.loop(world), STEP * 1000);
     return world;
   }
@@ -105,14 +129,53 @@ export class GameRoom extends DurableObject<Env> {
   private shut(): void {
     clearInterval(this.timer);
     this.world = null;
+    this.result = null;
+  }
+
+  /** O tempo acabou: o mapa para e todos recebem a classificação. */
+  private finish(world: World): void {
+    this.flush();
+    if (this.world !== world) return;
+    const list = standings(world, new Map([...this.seats.values()].map((s) => [s.player, s.totals])));
+    const result = (this.result = { list, nextAt: Date.now() + BREAK * 1000 });
+    for (const seat of this.seats.values()) {
+      seat.place = 1 + list.findIndex((s) => s.player === seat.player);
+      this.deliver(seat, (socket) => this.sendEnd(socket, seat, result));
+    }
+  }
+
+  /** Leva todos da sala, com o mesmo nome e equipamento, para um mapa novo. */
+  private nextRound(): void {
+    const world = this.open();
+    for (const seat of this.seats.values()) {
+      const { name, machine, thread } = seat.player;
+      seat.player = world.weakestBot()!;
+      seat.totals = { best: 0, kills: 0 };
+      seat.place = seat.ack = 0;
+      seat.ackAt = seat.activeAt = world.time;
+      if (!seat.socket) seat.droppedAt = world.time;
+      this.enter(seat.player, { name, machine: machine.id, thread });
+    }
+    // Tudo isso já está no retrato que cada um recebe.
+    world.events = [];
+    for (const seat of this.seats.values()) this.deliver(seat, (socket) => this.greet(socket, seat));
+  }
+
+  private deliver(seat: Seat, send: (socket: WebSocket) => void): void {
+    if (!seat.socket) return;
+    try {
+      send(seat.socket);
+    } catch {
+      this.drop(seat);
+    }
   }
 
   private listen(socket: WebSocket, seat: Seat): void {
     socket.addEventListener('message', ({ data }) => {
       if (seat.socket !== socket || !this.world) return;
-      if (this.world.time - seat.receivedSince >= 1) {
+      if (Date.now() - seat.receivedSince >= 1000) {
         seat.received = 0;
-        seat.receivedSince = this.world.time;
+        seat.receivedSince = Date.now();
       }
       if (++seat.received > MAX_PER_SECOND) return this.remove(seat, CLOSE.abuse);
       if (typeof data === 'string') this.again(this.world, seat, data);
@@ -171,6 +234,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     seat.activeAt = world.time;
+    seat.totals = { best: Math.max(seat.totals.best, seat.player.bestCells), kills: seat.totals.kills + seat.player.kills };
     this.enter(seat.player, typeof options === 'object' && options ? options : {});
   }
 
@@ -187,6 +251,12 @@ export class GameRoom extends DurableObject<Env> {
 
   private loop(world: World): void {
     const now = Date.now();
+    if (this.result) {
+      if (now >= this.result.nextAt) this.nextRound();
+      // Com o mapa parado, basta mostrar que a sala continua viva.
+      else if (++this.steps % 30 === 0) this.flush();
+      return;
+    }
     // Se o servidor engasgar, o jogo fica mais lento em vez de dar um salto.
     this.debt = Math.min(0.25, this.debt + (now - this.last) / 1000);
     this.last = now;
@@ -194,6 +264,7 @@ export class GameRoom extends DurableObject<Env> {
       this.debt -= STEP;
       world.step(STEP);
       this.replaceBots(world);
+      if (world.time >= this.round.endsAt) return this.finish(world);
       if (++this.steps % SEND_EVERY === 0) this.flush();
     }
   }
@@ -221,11 +292,9 @@ export class GameRoom extends DurableObject<Env> {
       } else if (!seat.socket) {
         if (seat.droppedAt && world.time - seat.droppedAt > RETURN_WINDOW) this.remove(seat, 1000);
       } else {
-        try {
-          seat.socket.send(frame(MSG.tick, encodeOwn(shared, seat.player, seat.ack, world.time - seat.ackAt, world.time)));
-        } catch {
-          this.drop(seat);
-        }
+        this.deliver(seat, (socket) => {
+          socket.send(frame(MSG.tick, encodeOwn(shared, seat.player, seat.ack, world.time - seat.ackAt, world.time)));
+        });
       }
     }
   }

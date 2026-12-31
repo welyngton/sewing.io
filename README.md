@@ -37,7 +37,7 @@ VITE_SERVER_URL=http://localhost:8787 npm run dev     # jogo ligado a elas
 | `src/audio` | Música tema (partitura em `theme.ts`), sons dos equipamentos e efeitos, tudo sintetizado |
 | `src/net` | Partidas online: formato das mensagens, cópia da sala no navegador e previsão do movimento |
 | `src/ui` | Menu, placar e minimapa em HTML |
-| `server` | Servidor das salas, que roda as mesmas regras de `src/sim` em [Durable Objects](https://developers.cloudflare.com/durable-objects/) |
+| `server` | Servidor das salas, que roda as mesmas regras de `src/sim` em [Durable Objects](https://developers.cloudflare.com/durable-objects/), ranking e login |
 
 Os adversários automáticos se dividem em três temperamentos, um terço cada: bobos (saídas longas e distraídas, fáceis de cortar), medianos e espertos. Os números ficam em `STYLES`, em `src/sim/bots.ts`.
 
@@ -56,6 +56,12 @@ O servidor decide tudo: posições, cortes e áreas. O navegador só envia a dir
 3. Com o endereço `https://sewing-io.<sua-conta>.workers.dev`, crie o arquivo `.env.production` na raiz com `VITE_SERVER_URL=` e o endereço. O botão "Jogar online" aparece na próxima publicação do site. Para testar antes, abra o jogo com `?servidor=` e o endereço.
 
 Depois disso, cada push na `main` atualiza também o servidor e interrompe as partidas em andamento.
+
+### Ranking e login
+
+O ranking do dia, da semana (começa na segunda) e do mês vira à meia-noite de Brasília e soma os pontos das partidas online: 10 por 1% do bastidor na maior área da pessoa e 5 por corte. A regra fica em `score`, em `src/net/ranking.ts`, e os dados no Durable Object `Ranking`, em SQLite.
+
+Cada aparelho sorteia uma chave e pontua sem cadastro. Quem entra com o Google liga o aparelho à conta, e o servidor guarda só um resumo do número dela. O ID do cliente OAuth, que é público, fica em `GOOGLE_CLIENT_ID`, em `wrangler.jsonc`; vazio, o login não aparece. No Google Cloud, o endereço do site precisa estar nas origens JavaScript autorizadas desse cliente.
 
 ### Limites do plano grátis
 

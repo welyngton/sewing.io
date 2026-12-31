@@ -7,6 +7,7 @@ import { Controls } from './controls';
 import { Online } from './net/Online';
 import { server } from './net/server';
 import { GameScene } from './render/GameScene';
+import { League } from './ui/League';
 import { Ui } from './ui/Ui';
 
 const stage = document.getElementById('stage')!;
@@ -66,6 +67,7 @@ async function boot(): Promise<void> {
     volumes: (v) => sound.setVolumes(v),
     preview: (machine) => sound.preview(machine.id),
   });
+  if (server) new League(server);
   sound.setMuted(ui.saved.muted);
   sound.setVolumes(ui.saved);
 

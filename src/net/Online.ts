@@ -1,4 +1,5 @@
 import type { Player, World } from '../sim/World';
+import { identity } from './identity';
 import { Mirror } from './Mirror';
 import { CLOSE, decodeTick, decodeWelcome, encodeSteer, MSG, PROTOCOL, RETURN_WINDOW, type PlayOptions } from './protocol';
 
@@ -49,7 +50,7 @@ export class Online {
     const { name, machine, thread } = this.options;
     const query: Record<string, string> = this.seat
       ? { sala: String(this.seat.room), volta: this.seat.token }
-      : { nome: name, maquina: machine, cor: String(thread) };
+      : { nome: name, maquina: machine, cor: String(thread), chave: identity.key };
     url.search = new URLSearchParams({ v: String(PROTOCOL), ...query }).toString();
 
     return new Promise((ready, failed) => {

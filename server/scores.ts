@@ -5,9 +5,12 @@ export type Exec = (query: string, ...values: (string | number)[]) => Record<str
 /** O que uma pessoa fez em uma partida. */
 export interface Result { id: string; name: string; cells: number; kills: number; /** Zero para quem saiu antes do fim. */ place: number }
 
+/** Aumente para zerar o ranking de todos na próxima publicação. Jogadores, logins e números crus continuam guardados. */
+const SEASON = 1;
+
 /** Resultados e somas por período, em SQLite. Separado do Durable Object para os testes rodarem sem a Cloudflare. */
 export class Scores {
-  constructor(private readonly exec: Exec) {
+  constructor(private readonly exec: Exec, season = SEASON) {
     exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID');
     // Aparelhos em que alguém entrou com uma conta: os pontos deles vão para ela.
     exec('CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, account TEXT NOT NULL) WITHOUT ROWID');
@@ -18,6 +21,12 @@ export class Scores {
       period TEXT NOT NULL, player TEXT NOT NULL, points INTEGER NOT NULL, matches INTEGER NOT NULL,
       PRIMARY KEY (period, player)) WITHOUT ROWID`);
     exec('CREATE INDEX IF NOT EXISTS totals_by_points ON totals (period, points DESC)');
+    // Uma linha por temporada, com o começo dela: os números crus anteriores são de outras regras.
+    exec('CREATE TABLE IF NOT EXISTS seasons (number INTEGER PRIMARY KEY, at INTEGER NOT NULL)');
+    if (Number(exec('SELECT MAX(number) AS last FROM seasons')[0]?.last ?? 0) < season) {
+      exec('DELETE FROM totals');
+      exec('INSERT INTO seasons VALUES (?, ?)', season, Date.now());
+    }
   }
 
   /** Quem pontua por um aparelho: a conta ligada a ele ou, sem login, o próprio aparelho. */

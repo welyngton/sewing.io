@@ -64,7 +64,7 @@ Depois disso, cada push na `main` atualiza também o servidor e interrompe as pa
 
 ### Ranking e login
 
-O ranking do dia, da semana (começa na segunda) e do mês vira à meia-noite de Brasília e soma os pontos das partidas online: 10 por 1% do bastidor na maior área da pessoa e 5 por corte. A regra fica em `score`, em `src/net/ranking.ts`, e os dados no Durable Object `Ranking`, em SQLite.
+O ranking do dia, da semana (começa na segunda) e do mês vira à meia-noite de Brasília e soma os pontos das partidas online: 10 por 1% do bastidor na maior área da pessoa e 5 por corte. A regra fica em `score`, em `src/net/ranking.ts`, e os dados no Durable Object `Ranking`, em SQLite. Para zerar os pontos de todos, mantendo os logins, aumente `SEASON` em `server/scores.ts`.
 
 Cada aparelho sorteia uma chave e pontua sem cadastro. Quem entra com o Google liga o aparelho à conta, e o servidor guarda só um resumo do número dela. O ID do cliente OAuth, que é público, fica em `GOOGLE_CLIENT_ID`, em `wrangler.jsonc`; vazio, o login não aparece. No Google Cloud, o endereço do site precisa estar nas origens JavaScript autorizadas desse cliente.
 

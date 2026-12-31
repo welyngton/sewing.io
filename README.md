@@ -52,7 +52,7 @@ O servidor decide tudo: posições, cortes e áreas. O navegador só envia a dir
 
 ### Rodadas
 
-Cada rodada online dura 30 minutos (`ROUND_MINUTES`, em `wrangler.jsonc`) e começa quando a primeira pessoa entra na sala. No fim, o mapa para, todos veem a classificação por 15 segundos e uma rodada nova começa em um mapa zerado, com as mesmas pessoas. Ganha quem tem mais tecido no instante em que o tempo acaba. `standings()`, em `src/sim/standings.ts`, monta a classificação, e `finish()`, em `server/GameRoom.ts`, é chamado uma vez por rodada. Se a sala esvazia antes, ela fecha sem classificação.
+Cada rodada online dura 3 minutos (`ROUND_MINUTES`, em `wrangler.jsonc`) e começa quando a primeira pessoa entra na sala. No fim, o mapa para, todos veem a classificação por 10 segundos e uma rodada nova começa em um mapa zerado, com as mesmas pessoas. Ganha quem tem mais tecido no instante em que o tempo acaba. `standings()`, em `src/sim/standings.ts`, monta a classificação, e `finish()`, em `server/GameRoom.ts`, é chamado uma vez por rodada. Se a sala esvazia antes, ela fecha sem classificação.
 
 ### Publicar na Cloudflare (plano grátis)
 

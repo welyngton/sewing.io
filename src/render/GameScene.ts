@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Sound } from '../audio/Sound';
 import type { Controls } from '../controls';
 import { THREADS, type Machine } from '../sim/machines';
+import type { Online } from '../net/Online';
 import { ARENA_CELLS, World, type Player, type WorldEvent } from '../sim/World';
 import { drawMachine, drawPickup, ART, NEEDLE } from './machineArt';
 import { MAX_VIEW, Territory } from './Territory';
@@ -40,7 +41,10 @@ export function formatShare(cells: number): string {
 }
 
 export class GameScene extends Phaser.Scene {
+  /** Mapa em exibição: o local ou a cópia da sala online. */
   world = new World();
+  private readonly local = this.world;
+  private online: Online | null = null;
   human: Player | null = null;
   frozen = false;
   private territory!: Territory;
@@ -98,10 +102,31 @@ export class GameScene extends Phaser.Scene {
     return { root, shadow, image, label, shield, look: '', facing: 1 };
   }
 
+  /** Mostra uma sala online, em que a vaga da pessoa já está no mapa. */
+  playOnline(online: Online): void {
+    this.leave();
+    this.online = online;
+    const open = () => {
+      this.show(online.world);
+      this.begin(online.me);
+    };
+    online.onOpen = open;
+    online.onSpawn = () => this.begin(online.me);
+    open();
+  }
+
+  private show(world: World): void {
+    this.world = this.territory.world = world;
+    for (const b of this.bodies) b.root.setVisible(false);
+    this.pickupImages.forEach((img, i) => img.setTexture(`pickup-${world.pickups[i].kind}`));
+  }
+
   play(name: string, machine: Machine, thread: number): void {
-    const p = this.human ?? this.world.players.reduce((a, b) => (b.cells < a.cells ? b : a));
+    if (this.online) this.leave();
+    const p = this.human ?? this.world.weakestBot()!;
     if (p.alive) this.world.kill(p, null, 'covered');
     p.brain = null;
+    p.human = true;
     p.name = name;
     p.machine = machine;
     p.thread = thread;
@@ -112,6 +137,10 @@ export class GameScene extends Phaser.Scene {
     for (const o of this.world.players) {
       if (o !== p && o.thread === thread) o.thread = (thread + 1 + (o.id % (THREADS.length - 1))) % THREADS.length;
     }
+    this.begin(p);
+  }
+
+  private begin(p: Player): void {
     this.human = p;
     this.focus = p;
     this.camX = p.x;
@@ -123,7 +152,16 @@ export class GameScene extends Phaser.Scene {
 
   /** Volta ao modo vitrine, com a câmera seguindo um adversário. */
   leave(): void {
-    if (this.human) {
+    if (this.online) {
+      this.online.close();
+      this.online = null;
+      this.human = null;
+      this.show(this.local);
+      this.focus = this.liveliest();
+      this.camX = this.focus.x;
+      this.camY = this.focus.y;
+    } else if (this.human) {
+      this.human.human = false;
       if (this.human.alive) this.world.kill(this.human, null, 'covered');
       this.human.respawnAt = this.world.time;
       this.world.events = [];
@@ -138,7 +176,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.frozen) this.simulate(Math.min(delta, 100) / 1000);
+    if (this.online) this.follow(this.online);
+    else if (!this.frozen) this.simulate(Math.min(delta, 100) / 1000);
     this.driveSound();
     this.moveCamera(Math.min(delta, 100) / 1000);
     this.render();
@@ -150,6 +189,12 @@ export class GameScene extends Phaser.Scene {
     // Com óleo a máquina acelera, e o som sobe um pouco junto.
     const boost = human.speedAt(this.world.time) / human.machine.speed;
     this.sound_.drive(human.machine.id, human.outside, 1 + (boost - 1) * 0.6);
+  }
+
+  private follow(online: Online): void {
+    online.steer(this.frozen ? null : this.controls.direction(online.me.dir));
+    online.update();
+    this.present();
   }
 
   private simulate(seconds: number): void {
@@ -164,7 +209,17 @@ export class GameScene extends Phaser.Scene {
     }
     const steps = Math.max(1, Math.ceil(seconds / (1 / 50)));
     for (let i = 0; i < steps; i++) world.step(seconds / steps);
+    this.present();
 
+    for (const p of world.players) {
+      if (!p.alive && p !== human && world.time > p.respawnAt) world.spawnBot(p, human ? human.thread : -1);
+    }
+    if (!this.focus.alive && !human) this.focus = this.liveliest();
+  }
+
+  /** Sons e avisos do que acabou de acontecer com o jogador. */
+  private present(): void {
+    const { world, human } = this;
     for (const e of world.events) {
       if (human && e.player === human) this.humanEvent(e, human);
       else if (human && e.type === 'death' && e.by === human) {
@@ -173,11 +228,6 @@ export class GameScene extends Phaser.Scene {
       }
     }
     world.events = [];
-
-    for (const p of world.players) {
-      if (!p.alive && p !== human && world.time > p.respawnAt) world.spawnBot(p, human ? human.thread : -1);
-    }
-    if (!this.focus.alive && !human) this.focus = this.liveliest();
   }
 
   private humanEvent(e: WorldEvent, human: Player): void {
@@ -274,7 +324,7 @@ export class GameScene extends Phaser.Scene {
     this.threads.clear();
     for (const p of world.players) {
       const body = this.bodies[p.id - 1];
-      if (p.alive && p.trail.length) this.drawThread(p, left - 40, top - 40, left + w + 40, top + h + 40);
+      if (p.alive && (p.trail.length || p.ahead.length)) this.drawThread(p, left - 40, top - 40, left + w + 40, top + h + 40);
       const show = p.alive && visible(p.x, p.y);
       body.root.setVisible(show);
       if (show) this.placeBody(p, body);
@@ -322,7 +372,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Linha solta: contorno, fio e torcidas claras, só no trecho visível. */
   private drawThread(p: Player, x0: number, y0: number, x1: number, y1: number): void {
-    const { trail } = p;
+    const trail = p.ahead.length ? p.trail.concat(p.ahead) : p.trail;
     const runs: number[][] = [];
     let run: number[] | null = null;
     const n = trail.length;

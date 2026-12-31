@@ -4,7 +4,7 @@ import './style.css';
 import Phaser from 'phaser';
 import { Sound } from './audio/Sound';
 import { Controls } from './controls';
-import type { Online } from './net/Online';
+import { Online } from './net/Online';
 import { server } from './net/server';
 import { GameScene } from './render/GameScene';
 import { Ui } from './ui/Ui';
@@ -37,8 +37,6 @@ async function boot(): Promise<void> {
     playOnline: async (name, machine, thread) => {
       const options = { name, machine: machine.id, thread };
       if (online?.open) return online.play(options);
-      // O módulo de rede só é baixado por quem joga online.
-      const { Online } = await import('./net/Online');
       const joined = await Online.join(server!, options);
       online = joined;
       joined.onLost = (message) => {

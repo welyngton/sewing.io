@@ -30,41 +30,6 @@ jobs:
         with:
           path: dist
 
-  server:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run check
-      - run: docker compose build servidor
-        env:
-          DOMINIO: localhost
-
-  # Pacote aberto pelo botão "Deploy to Oracle Cloud" do README.
-  oracle:
-    if: github.event_name != 'pull_request'
-    needs: server
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v7
-      - run: cd infra/oracle && zip -r "$RUNNER_TEMP/sewing-oracle.zip" .
-      - run: |
-          gh release view oracle >/dev/null 2>&1 || gh release create oracle --target "$GITHUB_SHA" --title "Servidor na Oracle Cloud" --notes "Pacote de instalação usado pelo botão do README."
-          gh release upload oracle "$RUNNER_TEMP/sewing-oracle.zip" --clobber
-
   deploy:
     if: github.event_name != 'pull_request'
     needs: build

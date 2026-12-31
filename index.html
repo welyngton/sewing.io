@@ -66,15 +66,13 @@
 
         <footer>
           <input id="name" type="text" maxlength="16" placeholder="Seu nome" aria-label="Seu nome" enterkeyhint="go" />
-          <button id="online" class="primary" type="submit" hidden>Jogar online</button>
-          <button id="solo" class="primary" type="submit">Costurar</button>
+          <button class="primary" type="submit">Costurar</button>
           <button class="round mute" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z" /><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="M17 10l4 4M21 10l-4 4" /></svg>
           </button>
           <button class="round full" type="button" aria-label="Tela cheia">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" /></svg>
           </button>
-          <p id="net" role="status" hidden></p>
           <p id="best" hidden></p>
         </footer>
       </form>
@@ -82,8 +80,7 @@
 
     <div id="paused" class="sheet" role="dialog" aria-label="Jogo pausado" hidden>
       <div>
-        <h2 id="paused-title">Pausa para o café</h2>
-        <p id="paused-online" hidden>A partida online continua: a sua máquina segue em frente.</p>
+        <h2>Pausa para o café</h2>
         <button id="resume" class="primary" type="button">Continuar</button>
         <div class="volumes">
           <label>Música <input id="volume-music" type="range" min="0" max="100" step="5" /></label>

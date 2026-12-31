@@ -7,13 +7,7 @@ import { MACHINES, THREADS, type Machine } from '../sim/machines';
 import { cellInArena, type Player, type World } from '../sim/World';
 
 export interface UiActions {
-  /** Falso quando não há servidor configurado: o menu mostra só o jogo local. */
-  readonly hasOnline: boolean;
   play(name: string, machine: Machine, thread: number): void;
-  /** Entra em uma sala, ou volta ao jogo na sala atual. Falha com uma mensagem para mostrar. */
-  playOnline(name: string, machine: Machine, thread: number): Promise<void>;
-  /** Pessoas na sala atual. */
-  people(world: World): number;
   leave(): void;
   pause(paused: boolean): void;
   mute(muted: boolean): void;
@@ -43,8 +37,6 @@ export class Ui {
   readonly saved = load();
   private playing = false;
   private paused = false;
-  private online = false;
-  private joining = false;
   private nextBoard = 0;
   private readonly mapCtx = el<HTMLCanvasElement>('map').getContext('2d')!;
   private readonly mapImage = this.mapCtx.createImageData(MAP, MAP);
@@ -59,20 +51,14 @@ export class Ui {
 
     el<HTMLFormElement>('setup').addEventListener('submit', (e) => {
       e.preventDefault();
-      this.online = this.actions.hasOnline && (e as SubmitEvent).submitter?.id !== 'solo';
-      void this.start();
+      this.start();
     });
-    el('again').addEventListener('click', () => void this.start());
+    el('again').addEventListener('click', () => this.start());
     el('change').addEventListener('click', () => this.toMenu());
     el('pause').addEventListener('click', () => this.setPaused(true));
     el('resume').addEventListener('click', () => this.setPaused(false));
     el('quit').addEventListener('click', () => this.toMenu());
     for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => this.toggleMute());
-    if (this.actions.hasOnline) {
-      el('online').hidden = false;
-      el('solo').textContent = 'Sozinho';
-      el('solo').classList.add('second');
-    } else el('online').remove();
     this.showMute();
     this.bindVolume('music');
     this.bindVolume('effects');
@@ -178,49 +164,17 @@ export class Ui {
     this.save();
   }
 
-  private async start(): Promise<void> {
-    if (this.joining) return;
+  private start(): void {
     this.saved.name = el<HTMLInputElement>('name').value.trim().slice(0, 16);
     this.save();
     (document.activeElement as HTMLElement | null)?.blur();
-    const name = this.saved.name || (this.online ? 'Visitante' : 'Você');
-    this.notice(this.online ? 'Entrando na sala…' : '');
-    if (this.online && !(await this.join(name))) return;
     this.playing = true;
     this.paused = false;
     this.show('game');
     const hint = el('hint');
     hint.classList.remove('gone');
     setTimeout(() => hint.classList.add('gone'), 6500);
-    if (!this.online) this.actions.play(name, this.machine, this.saved.thread);
-  }
-
-  private async join(name: string): Promise<boolean> {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('footer .primary, #again, #change');
-    this.joining = true;
-    for (const b of buttons) b.disabled = true;
-    try {
-      await this.actions.playOnline(name, this.machine, this.saved.thread);
-      this.notice('');
-      return true;
-    } catch (error) {
-      this.lost((error as Error).message);
-      return false;
-    } finally {
-      this.joining = false;
-      for (const b of buttons) b.disabled = false;
-    }
-  }
-
-  private notice(text: string): void {
-    el('net').textContent = text;
-    el('net').hidden = !text;
-  }
-
-  /** A sala online acabou sem o jogador pedir: volta ao menu e explica. */
-  lost(message: string): void {
-    this.toMenu();
-    this.notice(message);
+    this.actions.play(this.saved.name || 'Você', this.machine, this.saved.thread);
   }
 
   private toMenu(): void {
@@ -234,8 +188,6 @@ export class Ui {
     if (!this.playing || paused === this.paused) return;
     this.paused = paused;
     this.actions.pause(paused);
-    el('paused-title').textContent = this.online ? 'Ajustes' : 'Pausa para o café';
-    el('paused-online').hidden = !this.online;
     this.show(paused ? 'paused' : 'game');
     if (paused) el('resume').focus();
   }
@@ -288,7 +240,6 @@ export class Ui {
     el('over-record').hidden = !record;
     // Um instante para ver a linha se desfazer antes do painel.
     setTimeout(() => {
-      if (this.playing || document.body.dataset.screen === 'menu') return;
       this.show('over');
       el('again').focus();
     }, 900);
@@ -305,7 +256,6 @@ export class Ui {
       world.time < human.turboUntil && `Óleo ${left(human.turboUntil)} s`,
       world.time < human.wideUntil && `Bobina ${left(human.wideUntil)} s`,
       human.shield && 'Dedal',
-      this.online && (this.actions.people(world) === 1 ? '1 pessoa na sala' : `${this.actions.people(world)} pessoas na sala`),
     ].filter(Boolean) as string[];
     status.replaceChildren(...items.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
   }

@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sewing-io",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "GameRoom" },
+      { "name": "RANKING", "class_name": "Ranking" }
+    ]
+  },
+  // O plano grátis só aceita Durable Objects com SQLite, mesmo sem gravar nada, como as salas.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["Ranking"] }
+  ],
+  "vars": {
+    // Sites que podem usar o servidor, além de localhost.
+    "ORIGINS": "https://welyngton.github.io",
+    // ID do cliente OAuth do Google, que é público. Vazio, o login não aparece.
+    "GOOGLE_CLIENT_ID": "1076630762434-qj4nrm6ir7rvv3vcs605cse1tgsvs9ij.apps.googleusercontent.com",
+    "MAX_ROOMS": 4,
+    "PEOPLE_PER_ROOM": 30,
+    // Duração de cada rodada online, em minutos.
+    "ROUND_MINUTES": 3
+  },
+  // Prévias que a Cloudflare cria para cada pull request; não herdam o que está acima.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        { "name": "ROOMS", "class_name": "GameRoom" },
+        { "name": "RANKING", "class_name": "Ranking" }
+      ]
+    },
+    "vars": { "GOOGLE_CLIENT_ID": "1076630762434-qj4nrm6ir7rvv3vcs605cse1tgsvs9ij.apps.googleusercontent.com", "ORIGINS": "https://welyngton.github.io", "MAX_ROOMS": 1, "PEOPLE_PER_ROOM": 30, "ROUND_MINUTES": 3 }
+  },
+  "dev": { "port": 8787 }
+}

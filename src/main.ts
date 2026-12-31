@@ -2,9 +2,12 @@ import '@fontsource/shrikhand/latin-400.css';
 import '@fontsource-variable/figtree';
 import './style.css';
 import Phaser from 'phaser';
-import { Sound } from './audio';
+import { Sound } from './audio/Sound';
 import { Controls } from './controls';
+import { Online } from './net/Online';
+import { server } from './net/server';
 import { GameScene } from './render/GameScene';
+import { League } from './ui/League';
 import { Ui } from './ui/Ui';
 
 const stage = document.getElementById('stage')!;
@@ -24,26 +27,52 @@ async function boot(): Promise<void> {
 
   const controls = new Controls(stage);
   let ui: Ui;
-  const sound = new Sound(false);
+  let online: Online | null = null;
+  const sound = new Sound();
   const scene = new GameScene(controls, sound, {
     onDeath: (result) => ui.gameOver(result),
-    onFrame: (world, focus, human, view) => ui?.frame(world, focus, human, view),
+    onFrame: (world, focus, human, view) => {
+      ui?.round(online);
+      ui?.frame(world, focus, human, view);
+    },
   });
   ui = new Ui({
+    hasOnline: server !== null,
+    playOnline: async (name, machine, thread) => {
+      const options = { name, machine: machine.id, thread };
+      if (online?.open) return online.play(options);
+      const joined = await Online.join(server!, options);
+      online = joined;
+      joined.onLost = (message) => {
+        if (online !== joined) return;
+        online = null;
+        ui.lost(message);
+      };
+      scene.playOnline(joined);
+    },
+    room: (world) => {
+      if (online?.reconnecting) return 'Reconectando…';
+      const people = world.players.filter((p) => p.human).length;
+      return people === 1 ? '1 pessoa na sala' : `${people} pessoas na sala`;
+    },
     play: (name, machine, thread) => {
-      sound.unlock();
       scene.play(name, machine, thread);
     },
-    leave: () => scene.leave(),
+    leave: () => {
+      online = null;
+      scene.leave();
+    },
     pause: (paused) => {
       scene.frozen = paused;
       controls.reset();
     },
-    mute: (muted) => {
-      sound.muted = muted;
-    },
+    mute: (muted) => sound.setMuted(muted),
+    volumes: (v) => sound.setVolumes(v),
+    preview: (machine) => sound.preview(machine.id),
   });
-  sound.muted = ui.saved.muted;
+  if (server) new League(server);
+  sound.setMuted(ui.saved.muted);
+  sound.setVolumes(ui.saved);
 
   const d = density();
   const game = new Phaser.Game({
@@ -72,7 +101,7 @@ async function boot(): Promise<void> {
     game.scale.setZoom(1 / k);
   }).observe(stage);
 
-  if (import.meta.env.DEV) Object.assign(window, { game, scene, ui });
+  if (import.meta.env.DEV) Object.assign(window, { game, scene, ui, sound });
 }
 
 boot().catch((error) => {

@@ -203,6 +203,14 @@ footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #name::placeholder { color: #75686f; }
 footer .primary { flex: 1 1 140px; }
 #best { flex: 1 1 100%; font-weight: 700; font-size: 0.9rem; }
+#net { flex: 1 1 100%; font-weight: 700; font-size: 0.95rem; }
+/* Com o online disponível, jogar sozinho vira a opção secundária. */
+footer .primary.second { flex: 0 1 auto; padding: 0 18px; font-size: 1rem; color: var(--ink); background: #fff; box-shadow: 0 4px 0 var(--ink); outline-color: var(--ink); }
+@media (max-width: 559px) {
+  #online { flex-basis: 100%; }
+  footer .primary.second { flex: 1 1 auto; }
+}
+.primary:disabled { opacity: 0.6; cursor: wait; }
 
 /* Celular baixo: o botão de jogar fica sempre à mão enquanto o resto rola. */
 @media (max-width: 559px) and (max-height: 800px) {

@@ -1,0 +1,27 @@
+name: sewing
+services:
+  servidor:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PEOPLE_PER_ROOM: ${PEOPLE_PER_ROOM:-30}
+      MAX_ROOMS: ${MAX_ROOMS:-8}
+    logging: &logs
+      options: { max-size: 10m, max-file: '3' }
+
+  # HTTPS automático: a página do jogo só aceita conexão segura.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      DOMINIO: ${DOMINIO:?defina o domínio do servidor}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+    logging: *logs
+
+volumes:
+  certificados:

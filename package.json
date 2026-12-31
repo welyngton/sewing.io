@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@colyseus/sdk": "^0.18.11",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/shrikhand": "^5.3.1",
     "phaser": "^4.3.0"

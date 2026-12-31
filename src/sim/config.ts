@@ -1,11 +1,11 @@
 /** Lado do mapa, em células. A arena é o disco inscrito (um bastidor de bordado). */
-export const GRID = 800;
+export const GRID = 400;
 /** Tamanho de uma célula, em unidades do mundo. */
 export const CELL = 24;
 export const WORLD = GRID * CELL;
 export const CENTER = WORLD / 2;
 /** Raio da arena, em unidades do mundo. */
 export const ARENA_R = (GRID / 2 - 4) * CELL;
-/** Total de competidores na arena, contando o jogador. */
-export const PLAYERS = 80;
-export const PICKUPS = 110;
+/** Total de competidores na arena, no navegador e em cada sala online. Com menos gente, cada um domina uma fatia maior do mapa. */
+export const PLAYERS = 20;
+export const PICKUPS = 28;

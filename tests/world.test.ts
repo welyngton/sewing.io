@@ -164,7 +164,7 @@ describe('partida com bots', () => {
       expect(n[p.id]).toBe(p.cells);
       expect(Math.hypot(p.x - CENTER, p.y - CENTER)).toBeLessThan(ARENA_R);
     }
-    expect(captures).toBeGreaterThan(200);
+    expect(captures).toBeGreaterThan(5 * w.players.length);
     expect(deaths).toBeGreaterThan(3);
   }, 60000);
 });

@@ -4,7 +4,7 @@ import type { Standing } from '../sim/standings';
 import type { DeathCause, PickupKind, Player, World, WorldEvent } from '../sim/World';
 
 /** Aumente a cada mudança no formato das mensagens ou nas regras: jogo e servidor precisam ter o mesmo número. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const NAME_MAX = 16;
 
 /** Segundos em que a vaga de quem perdeu a conexão fica guardada. */

@@ -1,6 +1,6 @@
 # Sewing.io
 
-Jogo 2D de navegador em que máquinas de costura, teares e agulhas disputam o tecido de um bastidor gigante. Feito com [Phaser](https://phaser.io) e TypeScript. Dá para jogar sozinho, só no navegador, ou online, com salas na Cloudflare.
+Jogo 2D de navegador em que máquinas de costura, teares e agulhas disputam o tecido de um bastidor. Feito com [Phaser](https://phaser.io) e TypeScript. Dá para jogar sozinho, só no navegador, ou online, com salas na Cloudflare.
 
 **Jogar:** https://welyngton.github.io/sewing.io/
 
@@ -48,7 +48,7 @@ Cada push na `main` testa, compila e publica pelo workflow `deploy.yml` (em Sett
 
 ## Servidor online
 
-O servidor decide tudo: posições, cortes e áreas. O navegador só envia a direção desejada, prevê a própria máquina para responder na hora e mostra as outras uma fração de segundo atrás. Cada sala tem 60 competidores, até 30 deles pessoas, e adversários automáticos ocupam as vagas livres. Se mudar as regras ou o formato das mensagens, aumente `PROTOCOL` em `src/net/protocol.ts`: páginas antigas passam a pedir para recarregar.
+O servidor decide tudo: posições, cortes e áreas. O navegador só envia a direção desejada, prevê a própria máquina para responder na hora e mostra as outras uma fração de segundo atrás. Cada sala tem 20 competidores, e adversários automáticos ocupam as vagas livres. Se mudar as regras ou o formato das mensagens, aumente `PROTOCOL` em `src/net/protocol.ts`: páginas antigas passam a pedir para recarregar.
 
 ### Rodadas
 

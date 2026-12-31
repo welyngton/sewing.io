@@ -3,14 +3,13 @@ import {
   CLOSE, MSG, NAME_MAX, RETURN_WINDOW, decodeSteer, encodeEnd, encodeOwn, encodeTick, encodeWelcome, frame, type PlayOptions, type Round,
 } from '../src/net/protocol';
 import { isKey, playerId } from '../src/net/ranking';
+import { PLAYERS } from '../src/sim/config';
 import { MACHINES, THREADS } from '../src/sim/machines';
 import { standings, type Standing, type Totals } from '../src/sim/standings';
 import { World, type Player } from '../src/sim/World';
 import type { Env } from './env';
 import type { Result } from './scores';
 
-/** Competidores por sala: pessoas e, no que sobrar, adversários automáticos. */
-const SLOTS = 60;
 const STEP = 1 / 30;
 /** Envia o estado a cada 2 passos: 15 vezes por segundo. */
 const SEND_EVERY = 2;
@@ -72,7 +71,7 @@ export class GameRoom extends DurableObject<Env> {
     const key = query.get('chave');
     const id = isKey(key) ? await playerId(key) : null;
     let seat = token ? this.seats.get(token) : undefined;
-    if (token ? !seat : this.seats.size >= Math.min(SLOTS, this.env.PEOPLE_PER_ROOM)) return new Response(null, { status: 503 });
+    if (token ? !seat : this.seats.size >= Math.min(PLAYERS, this.env.PEOPLE_PER_ROOM)) return new Response(null, { status: 503 });
 
     const world = (this.world ??= this.open());
     if (!seat) {
@@ -116,7 +115,7 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Começa uma rodada em um mapa novo. */
   private open(): World {
-    const world = new World(Math.random, SLOTS);
+    const world = new World(Math.random, PLAYERS);
     this.world = world;
     world.fillWithBots();
     // Adianta a partida para a sala já abrir com tecidos no mapa.

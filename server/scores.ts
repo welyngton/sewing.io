@@ -3,7 +3,7 @@ import { TOP, periodKeys, score, type League, type Period, type Row } from '../s
 export type Exec = (query: string, ...values: (string | number)[]) => Record<string, unknown>[];
 
 /** O que uma pessoa fez em uma partida. */
-export interface Result { id: string; name: string; cells: number; kills: number; place: number }
+export interface Result { id: string; name: string; cells: number; kills: number; /** Zero para quem saiu antes do fim. */ place: number }
 
 /** Resultados e somas por período, em SQLite. Separado do Durable Object para os testes rodarem sem a Cloudflare. */
 export class Scores {
@@ -44,6 +44,8 @@ export class Scores {
   record(at: number, results: Result[]): void {
     const keys = Object.values(periodKeys(at));
     for (const r of results) {
+      // Quem entrou e saiu sem fazer nada não conta como partida.
+      if (!score(r.cells, r.kills)) continue;
       const player = this.owner(r.id);
       this.exec('INSERT INTO players VALUES (?, ?) ON CONFLICT DO UPDATE SET name = excluded.name WHERE name <> excluded.name', player, r.name);
       this.exec('INSERT INTO results VALUES (?, ?, ?, ?, ?)', at, r.id, r.cells, r.kills, r.place);

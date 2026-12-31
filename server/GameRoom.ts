@@ -2,10 +2,12 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   CLOSE, MSG, NAME_MAX, RETURN_WINDOW, decodeSteer, encodeEnd, encodeOwn, encodeTick, encodeWelcome, frame, type PlayOptions, type Round,
 } from '../src/net/protocol';
+import { isKey, playerId } from '../src/net/ranking';
 import { MACHINES, THREADS } from '../src/sim/machines';
 import { standings, type Standing, type Totals } from '../src/sim/standings';
 import { World, type Player } from '../src/sim/World';
 import type { Env } from './env';
+import type { Result } from './scores';
 
 /** Competidores por sala: pessoas e, no que sobrar, adversários automáticos. */
 const SLOTS = 60;
@@ -21,6 +23,8 @@ const MAX_PER_SECOND = 40;
 
 interface Seat {
   readonly token: string;
+  /** Identidade no ranking; nula se a página não mandou uma chave válida. */
+  readonly id: string | null;
   player: Player;
   /** Soma das vidas anteriores nesta rodada. */
   totals: Totals;
@@ -59,9 +63,14 @@ export class GameRoom extends DurableObject<Env> {
   /** Classificação da rodada que acabou e o instante da próxima; nulo durante a rodada. */
   private result: { list: Standing[]; nextAt: number } | null = null;
 
+  /** O que cada pessoa fez nesta rodada, inclusive quem já saiu. Vai para o ranking quando a rodada acaba. */
+  private readonly scores = new Map<string, Result>();
+
   async fetch(request: Request): Promise<Response> {
     const query = new URL(request.url).searchParams;
     const token = query.get('volta');
+    const key = query.get('chave');
+    const id = isKey(key) ? await playerId(key) : null;
     let seat = token ? this.seats.get(token) : undefined;
     if (token ? !seat : this.seats.size >= Math.min(SLOTS, this.env.PEOPLE_PER_ROOM)) return new Response(null, { status: 503 });
 
@@ -70,7 +79,7 @@ export class GameRoom extends DurableObject<Env> {
       const player = world.weakestBot();
       if (!player) return new Response(null, { status: 503 });
       seat = {
-        token: crypto.randomUUID(), player, totals: { best: 0, kills: 0 }, place: 0, socket: null, droppedAt: 0,
+        token: crypto.randomUUID(), id, player, totals: { best: 0, kills: 0 }, place: 0, socket: null, droppedAt: 0,
         ack: 0, ackAt: world.time, activeAt: world.time, received: 0, receivedSince: 0,
       };
       this.seats.set(seat.token, seat);
@@ -126,7 +135,30 @@ export class GameRoom extends DurableObject<Env> {
     return world;
   }
 
+  /** Junta o resultado de um assento ao que a mesma pessoa já fez na rodada: vale a maior área, e os cortes somam. */
+  private tally({ id, player, totals, place }: Seat): void {
+    if (!id) return;
+    const before = this.scores.get(id);
+    this.scores.set(id, {
+      id,
+      name: player.name,
+      cells: Math.max(before?.cells ?? 0, totals.best, player.bestCells),
+      kills: (before?.kills ?? 0) + totals.kills + player.kills,
+      place: place || (before?.place ?? 0),
+    });
+  }
+
+  private saveScores(): void {
+    const results = [...this.scores.values()];
+    this.scores.clear();
+    if (!results.length) return;
+    // O ranking fora do ar não pode atrapalhar a sala.
+    const saving = this.env.RANKING.get(this.env.RANKING.idFromName('geral')).record(results);
+    this.ctx.waitUntil(saving.catch((error: unknown) => console.error('Ranking não gravado', error)));
+  }
+
   private shut(): void {
+    this.saveScores();
     clearInterval(this.timer);
     this.world = null;
     this.result = null;
@@ -140,8 +172,10 @@ export class GameRoom extends DurableObject<Env> {
     const result = (this.result = { list, nextAt: Date.now() + BREAK * 1000 });
     for (const seat of this.seats.values()) {
       seat.place = 1 + list.findIndex((s) => s.player === seat.player);
+      this.tally(seat);
       this.deliver(seat, (socket) => this.sendEnd(socket, seat, result));
     }
+    this.saveScores();
   }
 
   /** Leva todos da sala, com o mesmo nome e equipamento, para um mapa novo. */
@@ -205,6 +239,8 @@ export class GameRoom extends DurableObject<Env> {
       // Já estava fechada.
     }
     seat.socket = null;
+    // No intervalo, a rodada já foi contada.
+    if (!this.result) this.tally(seat);
     const { player } = seat;
     if (player.alive) world.kill(player, null, 'covered');
     player.human = false;

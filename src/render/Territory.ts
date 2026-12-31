@@ -141,7 +141,7 @@ export class Territory {
   private viewW = 1;
   private viewH = 1;
 
-  constructor(scene: Phaser.Scene, public world: World) {
+  constructor(scene: Phaser.Scene, private readonly world: World) {
     const { textures } = scene;
     if (!textures.exists('stitches')) textures.addCanvas('stitches', buildAtlas());
     for (const key of ['cells', 'palette']) if (textures.exists(key)) textures.remove(key);

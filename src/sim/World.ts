@@ -8,9 +8,7 @@ export interface Pickup { kind: PickupKind; x: number; y: number; alive: boolean
 export type DeathCause = 'cut' | 'covered';
 
 export type WorldEvent =
-  | { type: 'spawn'; player: Player; x: number; y: number }
-  /** `gain` são as células que mudaram de dono; `atX` e `atY`, a célula onde a área fechou. */
-  | { type: 'capture'; player: Player; cells: number; gain: number[]; atX: number; atY: number }
+  | { type: 'capture'; player: Player; cells: number }
   | { type: 'death'; player: Player; by: Player | null; cause: DeathCause; cells: number }
   | { type: 'shield'; player: Player }
   | { type: 'pickup'; player: Player; kind: PickupKind };
@@ -20,8 +18,6 @@ export class Player {
   machine: Machine = MACHINES[0];
   thread = 0;
   brain: Brain | null = null;
-  /** Pessoa de verdade, e não adversário automático. */
-  human = false;
   alive = false;
   x = 0;
   y = 0;
@@ -30,8 +26,6 @@ export class Player {
   outside = false;
   /** Pontos da linha solta, em pares x, y, para desenho e para os bots. */
   trail: number[] = [];
-  /** Continuação prevista da linha, que o servidor ainda não confirmou (só online). */
-  ahead: number[] = [];
   /** Células ocupadas pela linha solta. */
   trailCells: number[] = [];
   cells = 0;
@@ -66,23 +60,6 @@ export function angleDelta(from: number, to: number): number {
   if (d > Math.PI) d -= TAU;
   if (d < -Math.PI) d += TAU;
   return d;
-}
-
-export interface Motion { x: number; y: number; dir: number }
-
-/** Vira em direção a `want` e avança, sem sair da arena. O navegador usa a mesma conta para prever o servidor. */
-export function advance(m: Motion, want: number, turn: number, speed: number, dt: number): Motion {
-  const max = turn * dt;
-  const dir = m.dir + Math.max(-max, Math.min(max, angleDelta(m.dir, want)));
-  let x = m.x + Math.cos(dir) * speed * dt;
-  let y = m.y + Math.sin(dir) * speed * dt;
-  const r = Math.hypot(x - CENTER, y - CENTER);
-  const limit = ARENA_R - CELL;
-  if (r > limit) {
-    x = CENTER + ((x - CENTER) / r) * limit;
-    y = CENTER + ((y - CENTER) / r) * limit;
-  }
-  return { x, y, dir };
 }
 
 const ARENA_CELLS_SQ = (ARENA_R / CELL) ** 2;
@@ -142,13 +119,6 @@ export class World {
     this.spawn(p);
   }
 
-  /** Vaga para uma pessoa entrar: a do menor adversário automático. */
-  weakestBot(): Player | null {
-    let best: Player | null = null;
-    for (const p of this.players) if (!p.human && (!best || p.cells < best.cells)) best = p;
-    return best;
-  }
-
   spawn(p: Player, at?: { x: number; y: number }): void {
     const spot = at ?? this.findSpot(p.machine.start);
     p.x = spot.x;
@@ -157,13 +127,11 @@ export class World {
     p.alive = true;
     p.outside = false;
     p.trail = [];
-    p.ahead = [];
     p.trailCells = [];
     p.cells = p.bestCells = p.kills = 0;
     p.bornAt = this.time;
     p.turboUntil = p.wideUntil = p.graceUntil = 0;
     p.shield = p.waiting = false;
-    this.events.push({ type: 'spawn', player: p, x: p.x, y: p.y });
     const cx = Math.floor(p.x / CELL);
     const cy = Math.floor(p.y / CELL);
     const r = p.machine.start;
@@ -220,8 +188,21 @@ export class World {
   }
 
   private move(p: Player, dt: number): void {
-    const { x: nx, y: ny, dir } = advance(p, p.want, p.machine.turn, p.speedAt(this.time), dt);
-    p.dir = dir;
+    const max = p.machine.turn * dt;
+    const d = angleDelta(p.dir, p.want);
+    p.dir += Math.max(-max, Math.min(max, d));
+
+    const dist = p.speedAt(this.time) * dt;
+    let nx = p.x + Math.cos(p.dir) * dist;
+    let ny = p.y + Math.sin(p.dir) * dist;
+    const rx = nx - CENTER;
+    const ry = ny - CENTER;
+    const r = Math.hypot(rx, ry);
+    const limit = ARENA_R - CELL;
+    if (r > limit) {
+      nx = CENTER + (rx / r) * limit;
+      ny = CENTER + (ry / r) * limit;
+    }
     this.walk(p, nx, ny);
     if (!p.alive) return;
     p.x = nx;
@@ -314,7 +295,6 @@ export class World {
     for (const c of p.trailCells) if (this.trail[c] === p.id) this.trail[c] = 0;
     p.trailCells = [];
     p.trail = [];
-    p.ahead = [];
     p.outside = false;
   }
 
@@ -416,15 +396,11 @@ export class World {
       }
     }
 
-    this.sew(p, gain, atX, atY);
-  }
-
-  /** Entrega as células a quem fechou a área e recolhe a linha solta. */
-  sew(p: Player, cells: number[], atX: number, atY: number): void {
     this.clearTrail(p);
-    const gain = cells.filter((c) => this.claim(p, c % GRID, (c / GRID) | 0, atX, atY));
+    let won = 0;
+    for (const c of gain) if (this.claim(p, c % GRID, (c / GRID) | 0, atX, atY)) won++;
     p.bestCells = Math.max(p.bestCells, p.cells);
-    this.events.push({ type: 'capture', player: p, cells: gain.length, gain, atX, atY });
+    this.events.push({ type: 'capture', player: p, cells: won });
     this.settleCovered(p);
   }
 

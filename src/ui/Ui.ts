@@ -335,8 +335,8 @@ export class Ui {
       this.show('game');
     }
     const left = Math.ceil(online.remaining);
-    clock.textContent = left > 60 ? `Faltam ${formatClock(left)}` : `Últimos segundos: ${left}`;
-    clock.classList.toggle('last', left <= 60);
+    clock.textContent = left > 30 ? `Faltam ${formatClock(left)}` : `Últimos segundos: ${left}`;
+    clock.classList.toggle('last', left <= 30);
   }
 
   private roundOver({ ended }: Online): void {

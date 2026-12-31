@@ -15,9 +15,9 @@ const STEP = 1 / 30;
 /** Envia o estado a cada 2 passos: 15 vezes por segundo. */
 const SEND_EVERY = 2;
 /** Segundos sem jogar até liberar a vaga. */
-const IDLE = 90;
+const IDLE = 45;
 /** Segundos mostrando a classificação antes da próxima rodada. */
-const BREAK = 15;
+const BREAK = 10;
 /** Mensagens recebidas contam no limite diário: quem passa disso por segundo é desligado. */
 const MAX_PER_SECOND = 40;
 

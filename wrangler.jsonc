@@ -23,7 +23,7 @@
     "MAX_ROOMS": 4,
     "PEOPLE_PER_ROOM": 30,
     // Duração de cada rodada online, em minutos.
-    "ROUND_MINUTES": 30
+    "ROUND_MINUTES": 3
   },
   // Prévias que a Cloudflare cria para cada pull request; não herdam o que está acima.
   "previews": {
@@ -33,7 +33,7 @@
         { "name": "RANKING", "class_name": "Ranking" }
       ]
     },
-    "vars": { "GOOGLE_CLIENT_ID": "1076630762434-qj4nrm6ir7rvv3vcs605cse1tgsvs9ij.apps.googleusercontent.com", "ORIGINS": "https://welyngton.github.io", "MAX_ROOMS": 1, "PEOPLE_PER_ROOM": 30, "ROUND_MINUTES": 30 }
+    "vars": { "GOOGLE_CLIENT_ID": "1076630762434-qj4nrm6ir7rvv3vcs605cse1tgsvs9ij.apps.googleusercontent.com", "ORIGINS": "https://welyngton.github.io", "MAX_ROOMS": 1, "PEOPLE_PER_ROOM": 30, "ROUND_MINUTES": 3 }
   },
   "dev": { "port": 8787 }
 }

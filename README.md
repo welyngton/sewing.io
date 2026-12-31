@@ -1,6 +1,6 @@
 # Sewing.io
 
-Jogo 2D de navegador em que máquinas de costura, teares e agulhas disputam o tecido de um bastidor gigante. Feito com [Phaser](https://phaser.io) e TypeScript, sem servidor.
+Jogo 2D de navegador em que máquinas de costura, teares e agulhas disputam o tecido de um bastidor gigante. Feito com [Phaser](https://phaser.io) e TypeScript. Dá para jogar sozinho, só no navegador, ou online, com salas na Cloudflare.
 
 **Jogar:** https://welyngton.github.io/sewing.io/
 
@@ -23,13 +23,43 @@ npm test         # regras do jogo e partida simulada
 npm run build    # gera dist/
 ```
 
+Para o online na sua máquina, em dois terminais:
+
+```sh
+npm run server                                        # salas em http://localhost:8787
+VITE_SERVER_URL=http://localhost:8787 npm run dev     # jogo ligado a elas
+```
+
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/sim` | Regras, equipamentos e adversários, sem depender do Phaser |
 | `src/render` | Cena, shader do território, texturas dos pontos e desenho das máquinas |
 | `src/audio` | Música tema (partitura em `theme.ts`), sons dos equipamentos e efeitos, tudo sintetizado |
+| `src/net` | Partidas online: formato das mensagens, cópia da sala no navegador e previsão do movimento |
 | `src/ui` | Menu, placar e minimapa em HTML |
+| `server` | Servidor das salas, que roda as mesmas regras de `src/sim` em [Durable Objects](https://developers.cloudflare.com/durable-objects/) |
 
 Para criar um equipamento, adicione a entrada em `src/sim/machines.ts`, o desenho em `src/render/machineArt.ts`, o ponto em `src/render/patterns.ts` e o som em `src/audio/machineSounds.ts`.
 
 Cada push na `main` testa, compila e publica pelo workflow `deploy.yml` (em Settings > Pages, a origem deve ser "GitHub Actions").
+
+## Servidor online
+
+O servidor decide tudo: posições, cortes e áreas. O navegador só envia a direção desejada, prevê a própria máquina para responder na hora e mostra as outras uma fração de segundo atrás. Cada sala tem 60 competidores, até 30 deles pessoas, e adversários automáticos ocupam as vagas livres. Se mudar as regras ou o formato das mensagens, aumente `PROTOCOL` em `src/net/protocol.ts`: páginas antigas passam a pedir para recarregar.
+
+### Publicar na Cloudflare (plano grátis)
+
+1. No [painel da Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), escolha **Create application**, conecte o GitHub e selecione este repositório.
+2. Use o nome `sewing-io` (o mesmo de `wrangler.jsonc`) e a branch `main`. O comando de publicação é `npx wrangler deploy`.
+3. Com o endereço `https://sewing-io.<sua-conta>.workers.dev`, crie o arquivo `.env.production` na raiz com `VITE_SERVER_URL=` e o endereço. O botão "Jogar online" aparece na próxima publicação do site. Para testar antes, abra o jogo com `?servidor=` e o endereço.
+
+Depois disso, cada push na `main` atualiza também o servidor e interrompe as partidas em andamento.
+
+### Limites do plano grátis
+
+Os [limites](https://developers.cloudflare.com/durable-objects/platform/pricing/) zeram à meia-noite UTC (21h em Brasília). Passando deles, o online para até a virada, sem cobrança, e o jogo sozinho continua funcionando.
+
+- **Tempo:** 13.000 GB-s por dia, ou cerca de 28 horas de sala aberta, somando todas. Por isso a sala desliga quando esvazia, e a segunda só abre com a primeira cheia.
+- **Mensagens:** 100 mil requisições por dia, e 20 mensagens recebidas contam como uma. O navegador manda no máximo 10 por segundo, o que dá pelo menos 55 horas de jogo por dia, somando todas as pessoas.
+
+`MAX_ROOMS`, `PEOPLE_PER_ROOM` e os sites autorizados (`ORIGINS`) ficam em `wrangler.jsonc`.

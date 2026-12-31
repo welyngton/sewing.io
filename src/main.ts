@@ -4,6 +4,8 @@ import './style.css';
 import Phaser from 'phaser';
 import { Sound } from './audio/Sound';
 import { Controls } from './controls';
+import type { Online } from './net/Online';
+import { server } from './net/server';
 import { GameScene } from './render/GameScene';
 import { Ui } from './ui/Ui';
 
@@ -24,16 +26,40 @@ async function boot(): Promise<void> {
 
   const controls = new Controls(stage);
   let ui: Ui;
+  let online: Online | null = null;
   const sound = new Sound();
   const scene = new GameScene(controls, sound, {
     onDeath: (result) => ui.gameOver(result),
     onFrame: (world, focus, human, view) => ui?.frame(world, focus, human, view),
   });
   ui = new Ui({
+    hasOnline: server !== null,
+    playOnline: async (name, machine, thread) => {
+      const options = { name, machine: machine.id, thread };
+      if (online?.open) return online.play(options);
+      // O módulo de rede só é baixado por quem joga online.
+      const { Online } = await import('./net/Online');
+      const joined = await Online.join(server!, options);
+      online = joined;
+      joined.onLost = (message) => {
+        if (online !== joined) return;
+        online = null;
+        ui.lost(message);
+      };
+      scene.playOnline(joined);
+    },
+    room: (world) => {
+      if (online?.reconnecting) return 'Reconectando…';
+      const people = world.players.filter((p) => p.human).length;
+      return people === 1 ? '1 pessoa na sala' : `${people} pessoas na sala`;
+    },
     play: (name, machine, thread) => {
       scene.play(name, machine, thread);
     },
-    leave: () => scene.leave(),
+    leave: () => {
+      online = null;
+      scene.leave();
+    },
     pause: (paused) => {
       scene.frozen = paused;
       controls.reset();

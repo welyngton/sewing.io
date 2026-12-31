@@ -82,6 +82,8 @@ h1, h2 { font-family: 'Shrikhand', serif; font-weight: 400; line-height: 1.05; }
   font-weight: 700;
 }
 .mine strong { display: block; font: 400 clamp(1.9rem, 1.2rem + 2.6vmin, 3rem) / 1 'Shrikhand', serif; font-variant-numeric: tabular-nums; }
+#clock { display: block; font-variant-numeric: tabular-nums; }
+#clock.last { width: max-content; margin-top: 6px; padding: 3px 10px; border-radius: 99px; background: var(--red); text-shadow: none; }
 #status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #status span { padding: 3px 10px; border-radius: 99px; background: var(--cream); color: var(--ink); text-shadow: none; font-size: 0.85rem; }
 
@@ -89,7 +91,6 @@ h1, h2 { font-family: 'Shrikhand', serif; font-weight: 400; line-height: 1.05; }
   top: calc(12px + var(--t));
   right: calc(12px + var(--r));
   width: clamp(178px, 24vmin + 60px, 230px);
-  list-style: none;
   padding: 8px 10px;
   border-radius: 10px;
   background: rgb(34 28 46 / 0.72);
@@ -97,11 +98,14 @@ h1, h2 { font-family: 'Shrikhand', serif; font-weight: 400; line-height: 1.05; }
   font-size: clamp(0.74rem, 0.62rem + 0.5vmin, 0.92rem);
   font-weight: 600;
 }
-#ranking li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 4px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+#ranking, .standings { list-style: none; }
+:is(#ranking, .standings) li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 4px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 #ranking li span:first-child { color: #d9cfe3; }
-#ranking li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ranking li span:nth-child(2)::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 6px; border-radius: 3px; background: var(--c); border: 1px solid rgb(255 255 255 / 0.6); }
+:is(#ranking, .standings) li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#ranking, .standings) li span:nth-child(2)::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 6px; border-radius: 3px; background: var(--c); border: 1px solid rgb(255 255 255 / 0.6); }
 #ranking .me { color: #ffe08a; font-weight: 800; }
+.standings { padding: 0; text-align: left; font-weight: 600; }
+.standings .me { color: var(--red-dark); font-weight: 800; }
 
 #map {
   left: calc(12px + var(--l));

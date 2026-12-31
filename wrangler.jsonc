@@ -11,12 +11,14 @@
     // Sites que podem usar o servidor, além de localhost.
     "ORIGINS": "https://welyngton.github.io",
     "MAX_ROOMS": 4,
-    "PEOPLE_PER_ROOM": 30
+    "PEOPLE_PER_ROOM": 30,
+    // Duração de cada rodada online, em minutos.
+    "ROUND_MINUTES": 30
   },
   // Prévias que a Cloudflare cria para cada pull request; não herdam o que está acima.
   "previews": {
     "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
-    "vars": { "ORIGINS": "https://welyngton.github.io", "MAX_ROOMS": 1, "PEOPLE_PER_ROOM": 30 }
+    "vars": { "ORIGINS": "https://welyngton.github.io", "MAX_ROOMS": 1, "PEOPLE_PER_ROOM": 30, "ROUND_MINUTES": 30 }
   },
   "dev": { "port": 8787 }
 }

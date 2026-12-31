@@ -1,7 +1,7 @@
 import { GRID } from '../sim/config';
 import { MACHINES, THREADS } from '../sim/machines';
 import { advance, angleDelta, World, type Motion, type Player } from '../sim/World';
-import { FLAG, type Look, type Own, type PickupState, type Spot, type Tick, type Welcome } from './protocol';
+import { FLAG, type Look, type Own, type PickupState, type Round, type Spot, type Tick, type Welcome } from './protocol';
 
 /** Passo máximo da previsão, igual ao do servidor. */
 const STEP = 1 / 30;
@@ -22,6 +22,7 @@ interface Steer { seq: number; at: number; want: number }
 export class Mirror {
   readonly world: World;
   readonly me: Player;
+  readonly round: Round;
   /** A própria máquina renasceu. */
   onSpawn: () => void = () => {};
   /** Ainda não mostrado: do mais antigo ao mais novo. */
@@ -47,6 +48,7 @@ export class Mirror {
   constructor(w: Welcome, public myThread: number) {
     const world = new World(Math.random, w.players.length);
     this.world = world;
+    this.round = w.round;
     this.me = world.byId(w.you);
     world.time = w.time;
     world.owner.set(w.owner);

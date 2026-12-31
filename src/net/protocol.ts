@@ -1,16 +1,17 @@
 import { GRID } from '../sim/config';
 import { MACHINES, THREADS } from '../sim/machines';
+import type { Standing } from '../sim/standings';
 import type { DeathCause, PickupKind, Player, World, WorldEvent } from '../sim/World';
 
 /** Aumente a cada mudança no formato das mensagens ou nas regras: jogo e servidor precisam ter o mesmo número. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const NAME_MAX = 16;
 
 /** Segundos em que a vaga de quem perdeu a conexão fica guardada. */
 export const RETURN_WINDOW = 12;
 
 /** Tipos de mensagem do servidor, no primeiro byte. O navegador só manda direções (binário) e pedidos de jogar de novo (texto). */
-export const MSG = { welcome: 1, tick: 2 } as const;
+export const MSG = { welcome: 1, tick: 2, end: 3 } as const;
 /** Códigos com que o servidor encerra uma conexão. */
 export const CLOSE = { idle: 4100, outdated: 4101, full: 4102, unavailable: 4103, gone: 4104, abuse: 4105, silent: 4106 } as const;
 
@@ -289,7 +290,11 @@ export function decodeTick(data: Uint8Array): Tick {
 }
 
 export interface WelcomePlayer { look: Look; kills: number; bestCells: number; trail: number[] }
+/** Rodada em andamento; `endsAt` é no relógio da sala. */
+export interface Round { number: number; endsAt: number }
+
 export interface Welcome {
+  round: Round;
   you: number;
   time: number;
   players: WelcomePlayer[];
@@ -299,8 +304,10 @@ export interface Welcome {
 }
 
 /** Retrato completo da sala, para quem chega ou volta. */
-export function encodeWelcome(world: World, you: number): Uint8Array {
+export function encodeWelcome(world: World, you: number, round: Round): Uint8Array {
   const w = new Writer();
+  w.int(round.number);
+  w.f64(round.endsAt);
   w.u8(you);
   w.f64(world.time);
   w.u8(world.players.length);
@@ -326,6 +333,7 @@ export function encodeWelcome(world: World, you: number): Uint8Array {
 
 export function decodeWelcome(data: Uint8Array): Welcome {
   const r = new Reader(data);
+  const round = { number: r.int(), endsAt: r.f64() };
   const you = r.u8();
   const time = r.f64();
   const players: WelcomePlayer[] = [];
@@ -347,7 +355,46 @@ export function decodeWelcome(data: Uint8Array): Welcome {
     owner.fill(id, i, i + n);
     i += n;
   }
-  return { you, time, players, pickups, spots, owner };
+  return { round, you, time, players, pickups, spots, owner };
+}
+
+/** Primeiras posições mostradas no fim da rodada. */
+const PODIUM = 5;
+
+export interface EndRow { place: number; name: string; cells: number; thread: number }
+export interface RoundEnd {
+  /** Segundos até a próxima rodada. */
+  next: number;
+  top: EndRow[];
+  /** Nulo para quem chegou depois do fim. */
+  you: { place: number; cells: number; best: number; kills: number } | null;
+}
+
+/** Fim da rodada para um jogador, que está na posição `place` (zero se não participou). */
+export function encodeEnd(list: Standing[], place: number, next: number): Uint8Array {
+  const w = new Writer();
+  w.f32(next);
+  const top = list.slice(0, PODIUM);
+  w.u8(top.length);
+  for (const s of top) {
+    w.text(s.name);
+    w.int(s.cells);
+    w.u8(s.player.id);
+  }
+  w.u8(place);
+  const own = list[place - 1];
+  if (own) for (const v of [own.cells, own.best, own.kills]) w.int(v);
+  return w.done();
+}
+
+/** `threadOf` dá a cor com que cada competidor aparece nesta tela. */
+export function decodeEnd(data: Uint8Array, threadOf: (id: number) => number): RoundEnd {
+  const r = new Reader(data);
+  const next = r.f32();
+  const top: EndRow[] = [];
+  for (let n = r.u8(), place = 1; place <= n; place++) top.push({ place, name: r.text(), cells: r.int(), thread: threadOf(r.u8()) });
+  const place = r.u8();
+  return { next, top, you: place ? { place, cells: r.int(), best: r.int(), kills: r.int() } : null };
 }
 
 export function encodeSteer(seq: number, want: number): Uint8Array<ArrayBuffer> {

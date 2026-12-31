@@ -186,7 +186,7 @@ export class GameScene extends Phaser.Scene {
 
   private driveSound(): void {
     const { human } = this;
-    if (!human?.alive || human.waiting || this.frozen) return this.sound_.drive(null);
+    if (!human?.alive || human.waiting || this.frozen || this.online?.ended) return this.sound_.drive(null);
     // Com óleo a máquina acelera, e o som sobe um pouco junto.
     const boost = human.speedAt(this.world.time) / human.machine.speed;
     this.sound_.drive(human.machine.id, human.outside, 1 + (boost - 1) * 0.6);

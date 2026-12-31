@@ -5,9 +5,8 @@ import { Scores } from '../server/scores';
 import { isKey, newKey, periodKeys, playerId, score, TOP } from '../src/net/ranking';
 import { ARENA_CELLS } from '../src/sim/World';
 
-function open(): Scores {
-  const db = new DatabaseSync(':memory:');
-  return new Scores((query, ...values) => db.prepare(query).all(...values) as Record<string, unknown>[]);
+function open(db = new DatabaseSync(':memory:'), season?: number): Scores {
+  return new Scores((query, ...values) => db.prepare(query).all(...values) as Record<string, unknown>[], season);
 }
 const result = (id: string, kills: number, name = id) => ({ id, name, cells: 0, kills, place: 1 });
 const at = (iso: string) => Date.parse(iso);
@@ -60,6 +59,24 @@ describe('ranking', () => {
     for (const period of ['dia', 'semana', 'mes'] as const) {
       expect(s.league(now, period, 'pc').rows).toEqual([{ place: 1, name: 'Ana', points: 30, matches: 3, me: true }]);
     }
+  });
+
+  it('zera os pontos uma vez por temporada, sem desfazer os logins', () => {
+    const db = new DatabaseSync(':memory:');
+    const now = at('2026-12-31T15:00:00Z');
+    const old = open(db);
+    old.record(now, [result('celular', 2, 'Ana')]);
+    old.link(now, 'celular', 'conta');
+    // O banco publicado antes da primeira limpeza não tem a tabela das temporadas.
+    db.exec('DROP TABLE seasons');
+    const fresh = open(db);
+    for (const period of ['dia', 'semana', 'mes'] as const) expect(fresh.league(now, period, 'celular')).toEqual({ rows: [], mine: null });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM results').get()).toEqual({ n: 1 });
+    fresh.record(now, [result('celular', 1, 'Ana')]);
+    fresh.link(now, 'pc', 'conta');
+    // Religar o servidor na mesma temporada não apaga nada.
+    expect(open(db).league(now, 'dia', 'pc').rows).toEqual([{ place: 1, name: 'Ana', points: 5, matches: 1, me: true }]);
+    expect(open(db, 2).league(now, 'dia', 'pc').rows).toEqual([]);
   });
 
   it('só aceita credenciais assinadas pelo Google, para este jogo e dentro da validade', async () => {

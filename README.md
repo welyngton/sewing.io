@@ -39,6 +39,8 @@ VITE_SERVER_URL=http://localhost:8787 npm run dev     # jogo ligado a elas
 | `src/ui` | Menu, placar e minimapa em HTML |
 | `server` | Servidor das salas, que roda as mesmas regras de `src/sim` em [Durable Objects](https://developers.cloudflare.com/durable-objects/) |
 
+Os adversários automáticos se dividem em três temperamentos, um terço cada: bobos (saídas longas e distraídas, fáceis de cortar), medianos e espertos. Os números ficam em `STYLES`, em `src/sim/bots.ts`.
+
 Para criar um equipamento, adicione a entrada em `src/sim/machines.ts`, o desenho em `src/render/machineArt.ts`, o ponto em `src/render/patterns.ts` e o som em `src/audio/machineSounds.ts`.
 
 Cada push na `main` testa, compila e publica pelo workflow `deploy.yml` (em Settings > Pages, a origem deve ser "GitHub Actions").

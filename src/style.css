@@ -312,6 +312,20 @@ p.sheet { place-content: center; color: #fff; font-weight: 700; text-align: cent
 .tools { display: flex; justify-content: center; gap: 10px; }
 .plain { justify-self: center; }
 
+/* Acima do rodapé fixo do menu. */
+#league { z-index: 2; }
+#league-period { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#league-period label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 10px; background: var(--paper); font-weight: 700; }
+#league-period label:has(:checked) { box-shadow: inset 0 0 0 3px var(--red); background: #fff; }
+#league-period input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#league-rows { list-style: none; padding: 0; min-height: 120px; max-height: 46vh; overflow: auto; text-align: left; font-weight: 600; }
+#league-rows li { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 8px; padding: 7px 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+#league-rows li:nth-child(odd) { background: var(--paper); }
+#league-rows li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#signed-out { display: grid; justify-items: center; gap: 6px; font-size: 0.9rem; }
+#google { min-height: 44px; }
+#league-rows .me { position: sticky; top: 0; bottom: 0; background: #fff; font-weight: 800; box-shadow: inset 0 0 0 2px var(--red); }
+
 @media (max-height: 480px) {
   .sheet > div { width: min(100%, 540px); gap: 6px; padding: 16px 22px 10px; }
   .sheet dl { grid-template-columns: repeat(4, 1fr); }
